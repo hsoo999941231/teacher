@@ -1,0 +1,421 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<title>등가원리 기반 중력 시간 지연 시뮬레이션</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 20px; line-height: 1.45; }
+  h1 { margin-bottom: 6px; }
+  .note { background:#f6f8fa; border-left:4px solid #4a90e2; padding:10px 12px; margin:10px 0 18px; }
+  .wrap { display:grid; grid-template-columns: 340px 1fr; gap:20px; align-items:start; }
+  .panel { border:1px solid #ddd; border-radius:10px; padding:14px; }
+  .row { margin-bottom:12px; }
+  label { display:block; font-weight:600; margin-bottom:4px; }
+  input[type=range] { width: 100%; }
+  .small { color:#444; font-size: 0.94em; }
+  canvas { border:1px solid #bbb; background:#fcfcff; width:100%; max-width:900px; height:520px; }
+  button { padding:8px 12px; border-radius:8px; border:1px solid #999; background:white; cursor:pointer; margin-right:8px; }
+  .metrics { font-size: 0.98em; background:#fafafa; border-radius:8px; padding:10px; }
+  .eq { font-family: "Courier New", monospace; background:#fafafa; padding: 2px 5px; border-radius:4px;}
+  ul { padding-left:20px; }
+</style>
+</head>
+<body>
+<h1>중력 시간 지연(등가원리) 시뮬레이션</h1>
+<div class="note">
+  <strong>수업용 안내</strong><br>
+  이 시뮬레이션은 <b>“가속 로켓 ↔ 중력장”</b>의 등가원리를 이용해,
+  위쪽 A가 일정한 간격으로 아래쪽 B에게 보낸 빛 신호가 왜 B에서 더 짧은 간격으로 도착하는지를
+  <b>눈으로 확인</b>하도록 만든 <b>근사 모델</b>입니다.<br>
+  엄밀한 일반상대론 해석이 아니라, 고2 수준에서 개념을 이해하기 위한 시각화입니다.
+</div>
+
+<div class="wrap">
+  <div class="panel">
+    <div class="row">
+      <label>위아래 거리 h = <span id="hVal"></span></label>
+      <input id="h" type="range" min="80" max="220" step="5" value="140">
+      <div class="small">A와 B 사이 거리</div>
+    </div>
+
+    <div class="row">
+      <label>가속도 g = <span id="gVal"></span></label>
+      <input id="g" type="range" min="5" max="40" step="1" value="18">
+      <div class="small">로켓이 위로 가속하는 정도</div>
+    </div>
+
+    <div class="row">
+      <label>빛의 속력 c(시각화용) = <span id="cVal"></span></label>
+      <input id="c" type="range" min="180" max="360" step="10" value="260">
+      <div class="small">실제 광속이 아니라 화면용 축척</div>
+    </div>
+
+    <div class="row">
+      <label>A의 발신 간격 Δt<sub>A</sub> = <span id="dTAVal"></span></label>
+      <input id="dTA" type="range" min="0.25" max="1.60" step="0.05" value="0.80">
+      <div class="small">A가 자기 시계로 두 번 신호를 보내는 간격</div>
+    </div>
+
+    <div class="row">
+      <button onclick="startSim()">재생</button>
+      <button onclick="pauseSim()">일시정지</button>
+      <button onclick="resetSim()">처음으로</button>
+    </div>
+
+    <div class="metrics" id="metrics"></div>
+
+    <div class="small" style="margin-top:12px;">
+      <b>관찰 포인트</b>
+      <ul>
+        <li>빨간 펄스와 파란 펄스가 A에서는 일정한 간격으로 출발</li>
+        <li>B는 위로 가속하므로 두 번째 펄스를 더 빨리 “마중” 나감</li>
+        <li>따라서 B가 받는 간격 Δt<sub>B</sub>는 A의 발신 간격 Δt<sub>A</sub>보다 짧아짐</li>
+      </ul>
+    </div>
+  </div>
+
+  <div>
+    <canvas id="cv" width="900" height="520"></canvas>
+    <div class="small" style="margin-top:8px;">
+      근사식 비교: <span class="eq">Δt_A / Δt_B ≈ 1 + gh/c²</span>
+      &nbsp;&nbsp;또는&nbsp;&nbsp;
+      <span class="eq">Δt_B ≈ Δt_A / (1 + gh/c²)</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById("cv");
+const ctx = canvas.getContext("2d");
+
+const hSlider = document.getElementById("h");
+const gSlider = document.getElementById("g");
+const cSlider = document.getElementById("c");
+const dTASlider = document.getElementById("dTA");
+
+const hVal = document.getElementById("hVal");
+const gVal = document.getElementById("gVal");
+const cVal = document.getElementById("cVal");
+const dTAVal = document.getElementById("dTAVal");
+const metrics = document.getElementById("metrics");
+
+let simTime = 0;
+let lastStamp = null;
+let running = false;
+let pulses = [];
+let pulseSpecs = [];
+let arrivalTimes = [];
+let scaleTime = 1.0;   // simulation seconds per real second
+let loopLength = 6.5;
+let params = {};
+
+function updateLabels() {
+  hVal.textContent = Number(hSlider.value).toFixed(0);
+  gVal.textContent = Number(gSlider.value).toFixed(0);
+  cVal.textContent = Number(cSlider.value).toFixed(0);
+  dTAVal.textContent = Number(dTASlider.value).toFixed(2) + " s";
+}
+
+function getParams() {
+  return {
+    h: Number(hSlider.value),
+    g: Number(gSlider.value),
+    c: Number(cSlider.value),
+    dTA: Number(dTASlider.value),
+  };
+}
+
+// First pulse from A at t = 0
+// A(t) = h + 0.5 g t^2
+// B(t) = 0.5 g t^2
+// Pulse1: x = h - c t
+// Solve h - c t = 0.5 g t^2  => 0.5 g t^2 + c t - h = 0
+function arrivalFirst(h, g, c) {
+  return (-c + Math.sqrt(c*c + 2*g*h)) / g;
+}
+
+// Pulse from A emitted at time te from position xA(te)=h + 0.5 g te^2
+// For t >= te, pulse path: x = xA(te) - c(t - te)
+// Meet B(t)=0.5 g t^2
+// => xA(te) - c(t-te) = 0.5 g t^2
+// Rearranged: 0.5 g t^2 + c t - [h + 0.5 g te^2 + c te] = 0
+function arrivalForEmission(te, h, g, c) {
+  const K = h + 0.5*g*te*te + c*te;
+  return (-c + Math.sqrt(c*c + 2*g*K)) / g;
+}
+
+function setupSimulation() {
+  params = getParams();
+  const {h, g, c, dTA} = params;
+
+  // two highlighted pulses + later repeated faint ones for pattern
+  pulseSpecs = [];
+  arrivalTimes = [];
+
+  for (let i = 0; i < 5; i++) {
+    const te = i * dTA;
+    const ta = arrivalForEmission(te, h, g, c);
+    pulseSpecs.push({
+      te, ta,
+      color: i === 0 ? "#d62728" : (i === 1 ? "#1f77b4" : "#999"),
+      thick: i < 2 ? 3 : 1.5
+    });
+    arrivalTimes.push(ta);
+  }
+
+  pulses = [];
+  simTime = 0;
+  lastStamp = null;
+  render();
+  updateMetrics();
+}
+
+function updateMetrics() {
+  const {h, g, c, dTA} = params;
+  const t1 = arrivalTimes[0];
+  const t2 = arrivalTimes[1];
+  const dTB = t2 - t1;
+  const approxRatio = 1 + g*h/(c*c);
+  const exactRatio = dTA / dTB;
+
+  metrics.innerHTML = `
+    <b>계산 결과</b><br>
+    첫 번째 도착 시각: ${t1.toFixed(3)} s<br>
+    두 번째 도착 시각: ${t2.toFixed(3)} s<br>
+    B가 받은 간격 Δt<sub>B</sub>: <b>${dTB.toFixed(3)} s</b><br>
+    A가 보낸 간격 Δt<sub>A</sub>: <b>${dTA.toFixed(3)} s</b><br>
+    비율 Δt<sub>A</sub>/Δt<sub>B</sub>: <b>${exactRatio.toFixed(4)}</b><br>
+    근사식 1 + gh/c²: <b>${approxRatio.toFixed(4)}</b>
+  `;
+}
+
+function startSim() {
+  running = true;
+  if (!lastStamp) requestAnimationFrame(loop);
+}
+function pauseSim() {
+  running = false;
+}
+function resetSim() {
+  running = false;
+  setupSimulation();
+}
+
+function worldToCanvasX(x) {
+  return 450;
+}
+function worldToCanvasY(x) {
+  // world x is vertical position; larger x = higher on screen
+  return 460 - x;
+}
+
+function drawRocket(Ax, Bx) {
+  const xCenter = 450;
+  const yTop = worldToCanvasY(Ax) - 35;
+  const yBottom = worldToCanvasY(Bx) + 35;
+  const width = 180;
+
+  ctx.save();
+  ctx.strokeStyle = "#666";
+  ctx.fillStyle = "rgba(210,210,220,0.30)";
+  ctx.lineWidth = 2;
+
+  // body
+  ctx.beginPath();
+  ctx.rect(xCenter - width/2, yTop + 35, width, yBottom - (yTop + 35));
+  ctx.fill();
+  ctx.stroke();
+
+  // nose
+  ctx.beginPath();
+  ctx.moveTo(xCenter - width/2, yTop + 35);
+  ctx.lineTo(xCenter, yTop);
+  ctx.lineTo(xCenter + width/2, yTop + 35);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // engine
+  ctx.beginPath();
+  ctx.moveTo(xCenter - 35, yBottom);
+  ctx.lineTo(xCenter + 35, yBottom);
+  ctx.lineTo(xCenter + 20, yBottom + 38);
+  ctx.lineTo(xCenter - 20, yBottom + 38);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // flame
+  ctx.fillStyle = "rgba(255,140,0,0.5)";
+  ctx.beginPath();
+  ctx.moveTo(xCenter - 18, yBottom + 38);
+  ctx.lineTo(xCenter, yBottom + 74 + 8*Math.sin(simTime*9));
+  ctx.lineTo(xCenter + 18, yBottom + 38);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawObserver(x, label, color) {
+  const cx = 450;
+  const cy = worldToCanvasY(x);
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.strokeStyle = "#333";
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.arc(cx, cy-16, 8, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx, cy-8); ctx.lineTo(cx, cy+14); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx-10, cy+1); ctx.lineTo(cx+10, cy+1); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx, cy+14); ctx.lineTo(cx-8, cy+28); ctx.moveTo(cx, cy+14); ctx.lineTo(cx+8, cy+28); ctx.stroke();
+
+  ctx.fillStyle = "#111";
+  ctx.font = "bold 18px Arial";
+  ctx.fillText(label, cx + 20, cy + 4);
+  ctx.restore();
+}
+
+function drawAxis() {
+  ctx.save();
+  ctx.strokeStyle = "#bbb";
+  ctx.lineWidth = 1;
+  for (let y = 80; y <= 460; y += 40) {
+    ctx.beginPath(); ctx.moveTo(60, y); ctx.lineTo(840, y); ctx.stroke();
+  }
+  ctx.fillStyle = "#333";
+  ctx.font = "14px Arial";
+  ctx.fillText("위쪽", 70, 40);
+  ctx.fillText("아래쪽", 70, 485);
+  ctx.restore();
+}
+
+function drawPulse(spec, time, h, g, c) {
+  if (time < spec.te) return false;
+  if (time > spec.ta + 0.5) return false;
+
+  const xEmit = h + 0.5*g*spec.te*spec.te;
+  const xPulse = xEmit - c*(time - spec.te);
+
+  // if arrived, lock at B
+  const xB = 0.5*g*time*time;
+  const xShown = Math.max(xPulse, xB);
+
+  ctx.save();
+  ctx.fillStyle = spec.color;
+  ctx.beginPath();
+  ctx.arc(450, worldToCanvasY(xShown), spec.thick + 2.5, 0, Math.PI*2);
+  ctx.fill();
+
+  // small glow
+  ctx.globalAlpha = 0.15;
+  ctx.beginPath();
+  ctx.arc(450, worldToCanvasY(xShown), spec.thick + 10, 0, Math.PI*2);
+  ctx.fill();
+
+  ctx.restore();
+  return true;
+}
+
+function drawTextOverlay() {
+  const {h, g, c, dTA} = params;
+  const t1 = arrivalTimes[0];
+  const t2 = arrivalTimes[1];
+  const dTB = t2 - t1;
+
+  ctx.save();
+  ctx.fillStyle = "#111";
+  ctx.font = "16px Arial";
+  ctx.fillText(`현재 시각 t = ${simTime.toFixed(2)} s`, 600, 32);
+  ctx.fillText(`A의 발신 간격 Δt_A = ${dTA.toFixed(2)} s`, 600, 58);
+  ctx.fillText(`B의 수신 간격 Δt_B = ${dTB.toFixed(2)} s`, 600, 84);
+
+  if (simTime > 0 && simTime < t1) {
+    ctx.fillStyle = "#d62728";
+    ctx.fillText("첫 번째 펄스 이동 중", 600, 120);
+  } else if (simTime >= t1 && simTime < params.dTA) {
+    ctx.fillStyle = "#555";
+    ctx.fillText("첫 번째 펄스 도착 완료", 600, 120);
+  } else if (simTime >= params.dTA && simTime < t2) {
+    ctx.fillStyle = "#1f77b4";
+    ctx.fillText("두 번째 펄스 이동 중", 600, 120);
+  } else if (simTime >= t2) {
+    ctx.fillStyle = "#2c7";
+    ctx.fillText("관찰: Δt_B < Δt_A", 600, 120);
+  }
+  ctx.restore();
+}
+
+function render() {
+  const {h, g, c} = params;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawAxis();
+
+  const Bx = 0.5*g*simTime*simTime;
+  const Ax = h + Bx;
+
+  drawRocket(Ax, Bx);
+  drawObserver(Ax, "A", "#f5a623");
+  drawObserver(Bx, "B", "#50e3c2");
+
+  // Connector
+  ctx.save();
+  ctx.strokeStyle = "#666";
+  ctx.setLineDash([6,4]);
+  ctx.beginPath();
+  ctx.moveTo(520, worldToCanvasY(Ax));
+  ctx.lineTo(520, worldToCanvasY(Bx));
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#333";
+  ctx.font = "15px Arial";
+  ctx.fillText("h", 530, (worldToCanvasY(Ax)+worldToCanvasY(Bx))/2);
+  ctx.restore();
+
+  for (const spec of pulseSpecs) {
+    drawPulse(spec, simTime, h, g, c);
+  }
+
+  // emission / arrival markers
+  ctx.save();
+  ctx.font = "13px Arial";
+  ctx.fillStyle = "#444";
+  ctx.fillText("A가 일정 간격으로 빛 펄스를 발신", 90, 48);
+  ctx.fillText("B는 위로 가속하며 펄스를 더 빨리 마중 나감", 90, 72);
+  ctx.restore();
+
+  drawTextOverlay();
+}
+
+function loop(timestamp) {
+  if (!lastStamp) lastStamp = timestamp;
+  const dt = (timestamp - lastStamp)/1000;
+  lastStamp = timestamp;
+
+  if (running) {
+    simTime += dt * scaleTime;
+    if (simTime > loopLength) {
+      simTime = 0;
+    }
+  }
+  render();
+  requestAnimationFrame(loop);
+}
+
+[hSlider, gSlider, cSlider, dTASlider].forEach(el => {
+  el.addEventListener("input", () => {
+    updateLabels();
+    setupSimulation();
+  });
+});
+
+updateLabels();
+setupSimulation();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

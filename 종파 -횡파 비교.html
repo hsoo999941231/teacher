@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>고등학교 물리학 | 종파와 횡파 비교 시뮬레이션</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pretendard Web Font -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', 'sans-serif'],
+          },
+          colors: {
+            textbook: {
+              badge: '#B85314',
+              bg: '#F8FAFC',
+              panel: '#FFFFFF',
+              border: '#E2E8F0',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Pretendard', 'Malgun Gothic', '맑은 고딕', sans-serif;
+      background-color: #F4F7FB;
+      color: #1E293B;
+      overflow-x: hidden;
+    }
+
+    /* Custom Range Slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #E2E8F0;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #2563EB;
+      cursor: pointer;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 2px 5px rgba(37, 99, 235, 0.35);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background: #1D4ED8;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #2563EB;
+      cursor: pointer;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 2px 5px rgba(37, 99, 235, 0.35);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: pan-y;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 상단 헤더 & 보기 모드 전환 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-700 font-extrabold text-lg shadow-inner">
+          파동
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">고등학교 물리학</span>
+            <h1 class="text-lg sm:text-xl font-extrabold text-slate-800 tracking-tight">종파와 횡파의 비교 시뮬레이션</h1>
+          </div>
+          <p class="text-xs text-slate-500 hidden sm:block mt-0.5">매질의 진동 방향과 파동의 진행 방향, 소·밀 및 마루·골의 관계를 탐구합니다.</p>
+        </div>
+      </div>
+
+      <!-- 보기 탭 전환 (동시 비교 / 종파 확대 / 횡파 확대) -->
+      <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+        <button id="view-both" onclick="setViewMode('both')" class="view-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-white text-blue-700 shadow-sm">
+          동시 비교
+        </button>
+        <button id="view-long" onclick="setViewMode('long')" class="view-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition-all">
+          종파 확대
+        </button>
+        <button id="view-trans" onclick="setViewMode('trans')" class="view-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition-all">
+          횡파 확대
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 콘텐츠 영역 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 sm:py-6 flex flex-col gap-4 sm:gap-5">
+
+    <!-- 시뮬레이션 캔버스 컨테이너 -->
+    <div id="canvas-grid" class="grid grid-cols-1 gap-4 sm:gap-5 transition-all">
+
+      <!-- 1. 종파 (Longitudinal Wave) 카드 -->
+      <section id="card-longitudinal" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <!-- 카드 상단 바 -->
+        <div class="px-4 sm:px-5 py-3 bg-gradient-to-r from-orange-50/80 via-white to-slate-50 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-3">
+            <span class="px-4 py-1 rounded-full bg-[#B85314] text-white font-extrabold text-sm sm:text-base tracking-wide shadow-sm">
+              종 파
+            </span>
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-800">용수철(슬링키) 모델</h2>
+              <p class="text-xs text-slate-500">파동의 진행 방향(→)과 매질의 진동 방향(↔)이 <strong class="text-orange-700">나란함</strong> (예: 소리, 지진파의 P파)</p>
+            </div>
+          </div>
+
+          <!-- 종파 전용 빠른 토글 배지 -->
+          <div class="flex items-center gap-2">
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 cursor-pointer transition select-none">
+              <input type="checkbox" id="toggle-overlay" class="w-4 h-4 accent-indigo-600 rounded" />
+              <span class="text-xs font-bold text-indigo-800">횡파(변위-위치) 그래프 겹쳐 보기</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 종파 캔버스 래퍼 -->
+        <div id="wrap-longitudinal" class="relative w-full h-[250px] sm:h-[280px] bg-white">
+          <canvas id="canvas-longitudinal"></canvas>
+          <!-- 우측 하단 안내 뱃지 -->
+          <div class="absolute bottom-2.5 right-3 pointer-events-none flex items-center gap-3 bg-white/90 backdrop-blur-xs px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] text-slate-600 shadow-2xs">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block"></span> 추적 입자 1</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span> 추적 입자 2</span>
+            <span class="hidden sm:inline text-slate-400">| 클릭하여 코일 입자 선택 가능</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 횡파 (Transverse Wave) 카드 -->
+      <section id="card-transverse" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <!-- 카드 상단 바 -->
+        <div class="px-4 sm:px-5 py-3 bg-gradient-to-r from-amber-50/80 via-white to-slate-50 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-3">
+            <span class="px-4 py-1 rounded-full bg-[#B85314] text-white font-extrabold text-sm sm:text-base tracking-wide shadow-sm">
+              횡 파
+            </span>
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-800">밧줄(매질 입자) 모델</h2>
+              <p class="text-xs text-slate-500">파동의 진행 방향(→)과 매질의 진동 방향(↕)이 <strong class="text-amber-700">수직임</strong> (예: 물결파, 전자기파, 지진파의 S파)</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 text-xs text-slate-500">
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 font-medium">
+              파동 관계식: <strong class="text-slate-800 font-mono">v = f · λ</strong>
+            </span>
+          </div>
+        </div>
+
+        <!-- 횡파 캔버스 래퍼 -->
+        <div id="wrap-transverse" class="relative w-full h-[250px] sm:h-[280px] bg-white">
+          <canvas id="canvas-transverse"></canvas>
+          <div class="absolute bottom-2.5 right-3 pointer-events-none flex items-center gap-3 bg-white/90 backdrop-blur-xs px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] text-slate-600 shadow-2xs">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block"></span> 추적 입자 1</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span> 추적 입자 2</span>
+            <span class="hidden sm:inline text-slate-400">| 클릭하여 매질 입자 선택 가능</span>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- 수업용 제어 패널 (재생 도구 + 물리량 조절 + 시각 요소 토글) -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- 좌측: 재생 컨트롤 & 시각 요소 토글 (5 cols) -->
+        <div class="lg:col-span-5 flex flex-col gap-4">
+          <!-- 재생 / 일시정지 / 단계별 이동 / 초기화 -->
+          <div>
+            <div class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">시뮬레이션 제어</div>
+            <div class="grid grid-cols-4 gap-2">
+              <button id="btn-play-pause" onclick="togglePlay()" class="col-span-2 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-sm shadow-sm transition cursor-pointer">
+                <svg id="icon-pause" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M5 4h3v12H5V4zm7 0h3v12h-3V4z"/></svg>
+                <svg id="icon-play" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 20 20"><path d="M6 4l10 6-10 6V4z"/></svg>
+                <span id="text-play-pause">일시정지</span>
+              </button>
+
+              <button onclick="stepFrame()" title="1프레임(Δt)씩 단계별 진행" class="flex items-center justify-center gap-1 py-2.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-[0.99] text-slate-700 font-bold text-xs sm:text-sm border border-slate-200 transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 4l10 8-10 8V4zm14 1v14"/></svg>
+                <span>1단계</span>
+              </button>
+
+              <button onclick="resetSimulation()" title="초기 상태로 되돌리기" class="flex items-center justify-center gap-1 py-2.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-[0.99] text-slate-700 font-bold text-xs sm:text-sm border border-slate-200 transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                <span>초기화</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 교과서 레이블 및 보조선 토글 -->
+          <div>
+            <div class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">교과서 표기 및 보조선 표시</div>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 cursor-pointer transition select-none">
+                <input type="checkbox" id="toggle-vectors" checked class="w-4 h-4 accent-blue-600 rounded" />
+                <span class="text-xs sm:text-sm font-semibold text-slate-700">진동·진행 방향 화살표</span>
+              </label>
+
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 cursor-pointer transition select-none">
+                <input type="checkbox" id="toggle-labels" checked class="w-4 h-4 accent-blue-600 rounded" />
+                <span class="text-xs sm:text-sm font-semibold text-slate-700">소·밀 / 마루·골 표시</span>
+              </label>
+
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 cursor-pointer transition select-none">
+                <input type="checkbox" id="toggle-wavelength" checked class="w-4 h-4 accent-blue-600 rounded" />
+                <span class="text-xs sm:text-sm font-semibold text-slate-700">파장(λ) · 진폭(A) 치수선</span>
+              </label>
+
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 cursor-pointer transition select-none">
+                <input type="checkbox" id="toggle-particles" checked class="w-4 h-4 accent-blue-600 rounded" />
+                <span class="text-xs sm:text-sm font-semibold text-slate-700">매질 입자 제자리 추적</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- 우측: 물리량 슬라이더 및 실시간 수치 계산기 (7 cols) -->
+        <div class="lg:col-span-7 bg-slate-50/90 rounded-2xl p-4 border border-slate-200/80 flex flex-col gap-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+            <span class="text-xs font-bold text-slate-600 uppercase tracking-wider">파동의 물리량 조절</span>
+            <!-- 실시간 계산된 파동 속력 v = fλ -->
+            <div class="flex items-center gap-2 bg-white px-3 py-1 rounded-xl border border-blue-200 shadow-2xs">
+              <span class="text-xs font-semibold text-slate-500">파동의 속력 (<span class="font-serif italic">v = fλ</span>):</span>
+              <span id="val-speed" class="text-sm font-extrabold text-blue-700 font-mono">2.00 m/s</span>
+            </div>
+          </div>
+
+          <!-- 슬라이더 3종: 진폭(A), 진동수(f), 파장(λ) -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <!-- 진폭 A -->
+            <div class="bg-white p-3 rounded-xl border border-slate-200/90 shadow-2xs">
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="slider-amp" class="text-xs font-bold text-slate-700">진폭 (<span class="font-serif italic">A</span>)</label>
+                <span id="val-amp" class="text-xs font-extrabold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md font-mono">1.0 cm</span>
+              </div>
+              <input id="slider-amp" type="range" min="0.4" max="1.6" step="0.1" value="1.0" />
+              <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                <span>작음 (0.4)</span>
+                <span>큼 (1.6)</span>
+              </div>
+            </div>
+
+            <!-- 진동수 f -->
+            <div class="bg-white p-3 rounded-xl border border-slate-200/90 shadow-2xs">
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="slider-freq" class="text-xs font-bold text-slate-700">진동수 (<span class="font-serif italic">f</span>)</label>
+                <span id="val-freq" class="text-xs font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md font-mono">1.0 Hz</span>
+              </div>
+              <input id="slider-freq" type="range" min="0.2" max="2.5" step="0.1" value="1.0" />
+              <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                <span>느림 (0.2)</span>
+                <span>빠름 (2.5)</span>
+              </div>
+            </div>
+
+            <!-- 파장 λ -->
+            <div class="bg-white p-3 rounded-xl border border-slate-200/90 shadow-2xs">
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="slider-wave" class="text-xs font-bold text-slate-700">파장 (<span class="font-serif italic">λ</span>)</label>
+                <span id="val-wave" class="text-xs font-extrabold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md font-mono">2.0 m</span>
+              </div>
+              <input id="slider-wave" type="range" min="1.2" max="3.6" step="0.2" value="2.0" />
+              <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                <span>짧음 (1.2)</span>
+                <span>김 (3.6)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 수업용 탐구 포인트 안내 -->
+          <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-3 text-xs text-slate-700 leading-relaxed flex items-start gap-2.5">
+            <span class="px-2 py-0.5 rounded-md bg-blue-600 text-white font-bold text-[11px] shrink-0 mt-0.5">탐구 팁</span>
+            <div>
+              <strong>종파의 변위 그래프 변환:</strong> 오른쪽 변위를 <code>+y</code>(위), 왼쪽 변위를 <code>-y</code>(아래)로 대응시키면 종파의 <strong>‘밀’</strong>과 <strong>‘소’</strong>의 중심은 매질의 순간 변위가 <code>0</code>인 지점(횡파의 평형점)에 해당합니다! 상단의 <strong>[횡파 그래프 겹쳐 보기]</strong>를 켜고 <strong>[1단계]</strong> 버튼으로 확인해 보세요.
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * 고등학교 물리학: 종파와 횡파 비교 인터랙티브 시뮬레이션
+     * - 물리 모델: 진행파 y(x, t) = A * sin(k*x - ω*t)
+     * - 종파 매질 변위: Δx(x0, t) = A_long * sin(k*x0 - ω*t)
+     *   -> 밀(Compression): ∂(Δx)/∂x < 0 (cos(kx - ωt) = -1, 즉 kx - ωt = π + 2nπ)
+     *   -> 소(Rarefaction): ∂(Δx)/∂x > 0 (cos(kx - ωt) = +1, 즉 kx - ωt = 2nπ)
+     */
+
+    // 시뮬레이션 상태 객체
+    const state = {
+      isPlaying: true,
+      time: 0,
+      lastTimestamp: null,
+      amplitude: 1.0,    // 상대 진폭 (0.4 ~ 1.6)
+      frequency: 1.0,    // 진동수 f (Hz: 0.2 ~ 2.5)
+      wavelength: 2.0,   // 파장 λ (m: 1.2 ~ 3.6)
+      viewMode: 'both',  // 'both' | 'long' | 'trans'
+
+      // 표시 옵션 토글
+      showVectors: true,
+      showLabels: true,
+      showWavelength: true,
+      showParticles: true,
+      showOverlay: false,
+
+      // 추적할 입자 인덱스 (종파 코일 루프 인덱스 & 횡파 밧줄 노드 인덱스)
+      trackedLongIndices: [14, 29],
+      trackedTransIndices: [14, 29],
+      activeTrackSlot: 0 // 클릭 시 번갈아 선택 (0: 빨강, 1: 파랑)
+    };
+
+    // 캔버스 & 컨텍스트 참조
+    const canvasLong = document.getElementById('canvas-longitudinal');
+    const ctxLong = canvasLong.getContext('2d');
+    const canvasTrans = document.getElementById('canvas-transverse');
+    const ctxTrans = canvasTrans.getContext('2d');
+
+    // UI 요소 참조
+    const sliderAmp = document.getElementById('slider-amp');
+    const sliderFreq = document.getElementById('slider-freq');
+    const sliderWave = document.getElementById('slider-wave');
+    const valAmp = document.getElementById('val-amp');
+    const valFreq = document.getElementById('val-freq');
+    const valWave = document.getElementById('val-wave');
+    const valSpeed = document.getElementById('val-speed');
+
+    // 토글 체크박스 바인딩
+    document.getElementById('toggle-vectors').addEventListener('change', (e) => {
+      state.showVectors = e.target.checked;
+      renderAll();
+    });
+    document.getElementById('toggle-labels').addEventListener('change', (e) => {
+      state.showLabels = e.target.checked;
+      renderAll();
+    });
+    document.getElementById('toggle-wavelength').addEventListener('change', (e) => {
+      state.showWavelength = e.target.checked;
+      renderAll();
+    });
+    document.getElementById('toggle-particles').addEventListener('change', (e) => {
+      state.showParticles = e.target.checked;
+      renderAll();
+    });
+    document.getElementById('toggle-overlay').addEventListener('change', (e) => {
+      state.showOverlay = e.target.checked;
+      renderAll();
+    });
+
+    // 슬라이더 이벤트 바인딩
+    function updatePhysicsUI() {
+      state.amplitude = parseFloat(sliderAmp.value);
+      state.frequency = parseFloat(sliderFreq.value);
+      state.wavelength = parseFloat(sliderWave.value);
+
+      const speed = state.frequency * state.wavelength;
+      valAmp.textContent = `${state.amplitude.toFixed(1)} cm`;
+      valFreq.textContent = `${state.frequency.toFixed(1)} Hz`;
+      valWave.textContent = `${state.wavelength.toFixed(1)} m`;
+      valSpeed.textContent = `${speed.toFixed(2)} m/s`;
+
+      if (!state.isPlaying) {
+        renderAll();
+      }
+    }
+
+    sliderAmp.addEventListener('input', updatePhysicsUI);
+    sliderFreq.addEventListener('input', updatePhysicsUI);
+    sliderWave.addEventListener('input', updatePhysicsUI);
+
+    // 보기 모드 변경 (동시 비교 / 종파 확대 / 횡파 확대)
+    function setViewMode(mode) {
+      state.viewMode = mode;
+      const cardLong = document.getElementById('card-longitudinal');
+      const cardTrans = document.getElementById('card-transverse');
+      const wrapLong = document.getElementById('wrap-longitudinal');
+      const wrapTrans = document.getElementById('wrap-transverse');
+
+      // 탭 스타일 업데이트
+      document.querySelectorAll('.view-tab').forEach(btn => {
+        btn.classList.remove('bg-white', 'text-blue-700', 'shadow-sm', 'font-bold');
+        btn.classList.add('text-slate-600', 'font-semibold');
+      });
+      const activeBtn = document.getElementById(`view-${mode}`);
+      activeBtn.classList.add('bg-white', 'text-blue-700', 'shadow-sm', 'font-bold');
+      activeBtn.classList.remove('text-slate-600', 'font-semibold');
+
+      if (mode === 'both') {
+        cardLong.classList.remove('hidden');
+        cardTrans.classList.remove('hidden');
+        wrapLong.style.height = window.innerWidth < 640 ? '240px' : '270px';
+        wrapTrans.style.height = window.innerWidth < 640 ? '240px' : '270px';
+      } else if (mode === 'long') {
+        cardLong.classList.remove('hidden');
+        cardTrans.classList.add('hidden');
+        wrapLong.style.height = window.innerWidth < 640 ? '340px' : '420px';
+      } else if (mode === 'trans') {
+        cardLong.classList.add('hidden');
+        cardTrans.classList.remove('hidden');
+        wrapTrans.style.height = window.innerWidth < 640 ? '340px' : '420px';
+      }
+
+      resizeCanvases();
+    }
+
+    // 재생 / 일시정지 토글
+    function togglePlay() {
+      state.isPlaying = !state.isPlaying;
+      const iconPause = document.getElementById('icon-pause');
+      const iconPlay = document.getElementById('icon-play');
+      const textBtn = document.getElementById('text-play-pause');
+      const btn = document.getElementById('btn-play-pause');
+
+      if (state.isPlaying) {
+        iconPause.classList.remove('hidden');
+        iconPlay.classList.add('hidden');
+        textBtn.textContent = '일시정지';
+        btn.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+        btn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+        state.lastTimestamp = performance.now();
+      } else {
+        iconPause.classList.add('hidden');
+        iconPlay.classList.remove('hidden');
+        textBtn.textContent = '재생하기';
+        btn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+        btn.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+      }
+    }
+
+    // 1프레임씩 단계별 이동 (일시정지 상태에서 한 스텝씩 정밀 관찰)
+    function stepFrame() {
+      if (state.isPlaying) {
+        togglePlay();
+      }
+      // 1/16 주기만큼 전진
+      const dt = 0.05;
+      state.time += dt;
+      renderAll();
+    }
+
+    // 초기화 버튼
+    function resetSimulation() {
+      state.time = 0;
+      sliderAmp.value = '1.0';
+      sliderFreq.value = '1.0';
+      sliderWave.value = '2.0';
+      state.trackedLongIndices = [14, 29];
+      state.trackedTransIndices = [14, 29];
+      updatePhysicsUI();
+      renderAll();
+    }
+
+    // 고해상도(Retina) 캔버스 리사이즈 처리
+    function resizeCanvases() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      [canvasLong, canvasTrans].forEach(canvas => {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          canvas.width = Math.floor(rect.width * dpr);
+          canvas.height = Math.floor(rect.height * dpr);
+          const ctx = canvas.getContext('2d');
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+      });
+
+      renderAll();
+    }
+
+    // 캔버스 클릭 시 가장 가까운 매질 입자 선택하여 추적하기
+    canvasLong.addEventListener('click', (e) => {
+      const rect = canvasLong.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const metrics = getWaveMetrics(rect.width, rect.height);
+      const numCoils = getCoilCount(metrics.waveWidth);
+
+      let closestIdx = 0;
+      let minDist = Infinity;
+      for (let i = 0; i < numCoils; i++) {
+        const x0 = metrics.startX + (i / (numCoils - 1)) * metrics.waveWidth;
+        const dist = Math.abs(x0 - clickX);
+        if (dist < minDist) {
+          minDist = dist;
+          closestIdx = i;
+        }
+      }
+      state.trackedLongIndices[state.activeTrackSlot] = closestIdx;
+      state.activeTrackSlot = (state.activeTrackSlot + 1) % 2;
+      renderAll();
+    });
+
+    canvasTrans.addEventListener('click', (e) => {
+      const rect = canvasTrans.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const metrics = getWaveMetrics(rect.width, rect.height);
+      const numNodes = getCoilCount(metrics.waveWidth);
+
+      let closestIdx = 0;
+      let minDist = Infinity;
+      for (let i = 0; i < numNodes; i++) {
+        const x0 = metrics.startX + (i / (numNodes - 1)) * metrics.waveWidth;
+        const dist = Math.abs(x0 - clickX);
+        if (dist < minDist) {
+          minDist = dist;
+          closestIdx = i;
+        }
+      }
+      state.trackedTransIndices[state.activeTrackSlot] = closestIdx;
+      state.activeTrackSlot = (state.activeTrackSlot + 1) % 2;
+      renderAll();
+    });
+
+    // 공통 좌표 및 물리 스케일 계산
+    function getWaveMetrics(width, height) {
+      const leftMargin = width < 640 ? 92 : 126;
+      const rightMargin = width < 640 ? 24 : 36;
+      const waveWidth = Math.max(180, width - leftMargin - rightMargin);
+
+      // 1m 당 픽셀 환산 기준 (파장 2.0m일 때 화면에 약 2.3파장 표시)
+      const pixelsPerMeter = waveWidth / 4.6;
+      const lambdaPx = state.wavelength * pixelsPerMeter;
+      const k = (2 * Math.PI) / lambdaPx;
+      const omega = 2 * Math.PI * state.frequency;
+
+      return {
+        width,
+        height,
+        startX: leftMargin,
+        endX: leftMargin + waveWidth,
+        waveWidth,
+        centerY: height * 0.54,
+        lambdaPx,
+        k,
+        omega
+      };
+    }
+
+    function getCoilCount(waveWidth) {
+      return Math.max(42, Math.min(72, Math.round(waveWidth / 11)));
+    }
+
+    /**
+     * 그라데이션 화살표 유틸리티 (첨부 이미지의 파란색 양방향 화살표, 빨간색 진행 방향 화살표 재현)
+     */
+    function drawArrow(ctx, x1, y1, x2, y2, options = {}) {
+      const {
+        colorStart = '#2563EB',
+        colorEnd = '#2563EB',
+        lineWidth = 4,
+        headSize = 9,
+        doubleHead = false
+      } = options;
+
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      const grad = ctx.createLinearGradient(x1, y1, x2, y2);
+      grad.addColorStop(0, colorStart);
+      grad.addColorStop(1, colorEnd);
+
+      ctx.save();
+      ctx.strokeStyle = grad;
+      ctx.fillStyle = colorEnd;
+      ctx.lineWidth = lineWidth;
+      ctx.lineCap = 'round';
+
+      // 몸통 선 (화살촉 안쪽까지)
+      const startOffset = doubleHead ? headSize * 0.7 : 0;
+      const endOffset = headSize * 0.7;
+      const sx = x1 + Math.cos(angle) * startOffset;
+      const sy = y1 + Math.sin(angle) * startOffset;
+      const ex = x2 - Math.cos(angle) * endOffset;
+      const ey = y2 - Math.sin(angle) * endOffset;
+
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+
+      // 끝점 화살촉
+      drawArrowHead(ctx, x2, y2, angle, headSize, colorEnd);
+
+      // 시작점 화살촉 (양방향일 경우)
+      if (doubleHead) {
+        drawArrowHead(ctx, x1, y1, angle + Math.PI, headSize, colorStart);
+      }
+      ctx.restore();
+    }
+
+    function drawArrowHead(ctx, x, y, angle, size, color) {
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(
+        x - size * Math.cos(angle - Math.PI / 6),
+        y - size * Math.sin(angle - Math.PI / 6)
+      );
+      ctx.lineTo(
+        x - size * Math.cos(angle + Math.PI / 6),
+        y - size * Math.sin(angle + Math.PI / 6)
+      );
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /**
+     * 치수선(파장 λ, 진폭 A) 그리기 유틸리티
+     */
+    function drawDimensionLine(ctx, x1, y1, x2, y2, labelText, labelBg = '#FFFFFF', textColor = '#1E293B') {
+      ctx.save();
+      ctx.strokeStyle = '#334155';
+      ctx.fillStyle = '#334155';
+      ctx.lineWidth = 1.3;
+
+      // 양끝 화살촉 포함 선
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      drawArrowHead(ctx, x2, y2, angle, 6.5, '#334155');
+      drawArrowHead(ctx, x1, y1, angle + Math.PI, 6.5, '#334155');
+
+      // 중앙 텍스트 라벨 배경 및 글씨
+      if (labelText) {
+        const midX = (x1 + x2) / 2;
+        const midY = (y1 + y2) / 2;
+        ctx.font = '700 13px Pretendard, sans-serif';
+        const metrics = ctx.measureText(labelText);
+        const padX = 7;
+        const boxW = metrics.width + padX * 2;
+        const boxH = 20;
+
+        ctx.fillStyle = labelBg;
+        ctx.fillRect(midX - boxW / 2, midY - boxH / 2, boxW, boxH);
+
+        ctx.fillStyle = textColor;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(labelText, midX, midY + 0.5);
+      }
+      ctx.restore();
+    }
+
+    /**
+     * 1. 종파(Longitudinal Wave) 캔버스 렌더링
+     */
+    function drawLongitudinalWave() {
+      const rect = canvasLong.parentElement.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      const m = getWaveMetrics(rect.width, rect.height);
+      ctxLong.clearRect(0, 0, m.width, m.height);
+
+      // 미세 배경 그리드
+      drawSubtleGrid(ctxLong, m.width, m.height);
+
+      const numCoils = getCoilCount(m.waveWidth);
+      const spacing = m.waveWidth / (numCoils - 1);
+      // 최대 종파 변위 (인접 코일이 겹쳐 역전되지 않도록 spacing과 파장에 비례해 제한)
+      const maxDisp = Math.min(spacing * 0.68, (m.lambdaPx / (2 * Math.PI)) * 0.58) * (state.amplitude / 1.0);
+      const coilRx = Math.max(6.5, Math.min(11, spacing * 0.85));
+      const coilRy = Math.min(34, m.height * 0.145);
+
+      // 평형 기준선 (매우 연한 점선)
+      ctxLong.save();
+      ctxLong.strokeStyle = '#E2E8F0';
+      ctxLong.setLineDash([4, 4]);
+      ctxLong.beginPath();
+      ctxLong.moveTo(m.startX - 10, m.centerY);
+      ctxLong.lineTo(m.endX + 10, m.centerY);
+      ctxLong.stroke();
+      ctxLong.restore();
+
+      // 좌측 안내: 매질의 진동 방향 (↔ 파란색 양방향 화살표)
+      if (state.showVectors) {
+        const leftBoxX = m.startX * 0.48;
+        ctxLong.save();
+        ctxLong.font = '700 12px Pretendard, sans-serif';
+        ctxLong.fillStyle = '#1E293B';
+        ctxLong.textAlign = 'center';
+        ctxLong.fillText('매질의', leftBoxX, m.centerY - 34);
+        ctxLong.fillText('진동 방향', leftBoxX, m.centerY - 18);
+        drawArrow(ctxLong, leftBoxX - 28, m.centerY, leftBoxX + 28, m.centerY, {
+          colorStart: '#0284C7',
+          colorEnd: '#2563EB',
+          lineWidth: 4.5,
+          headSize: 9,
+          doubleHead: true
+        });
+        ctxLong.restore();
+
+        // 상단 좌측: 파동의 진행 방향 (→ 주황~빨강 그라데이션 화살표)
+        const progY = m.centerY - coilRy - 32;
+        ctxLong.save();
+        ctxLong.font = '700 12px Pretendard, sans-serif';
+        ctxLong.fillStyle = '#1E293B';
+        ctxLong.textAlign = 'center';
+        ctxLong.fillText('파동의 진행 방향', m.startX + 46, progY - 14);
+        drawArrow(ctxLong, m.startX + 4, progY, m.startX + 88, progY, {
+          colorStart: '#FDBA74',
+          colorEnd: '#DC2626',
+          lineWidth: 4.5,
+          headSize: 9.5,
+          doubleHead: false
+        });
+        ctxLong.restore();
+      }
+
+      // 각 코일의 현재 위치 계산
+      const coils = [];
+      for (let i = 0; i < numCoils; i++) {
+        const x0 = m.startX + i * spacing;
+        const relX = x0 - m.startX;
+        const phase = m.k * relX - m.omega * state.time;
+        const dx = maxDisp * Math.sin(phase);
+        const x = x0 + dx;
+        // 밀도 척도: cos(phase)가 -1이면 밀(빽빽함), +1이면 소(성김)
+        const compressionFactor = -Math.cos(phase); // -1(소) ~ +1(밀)
+        coils.push({ i, x0, x, dx, phase, compressionFactor });
+      }
+
+      // 연속된 슬링키 용수철 나선 그리기 (뒷면 호 + 앞면 호로 입체적인 스프링 표현)
+      ctxLong.save();
+      for (let i = 0; i < coils.length - 1; i++) {
+        const c1 = coils[i];
+        const c2 = coils[i + 1];
+        const midX = (c1.x + c2.x) * 0.5;
+        const density = (c1.compressionFactor + c2.compressionFactor) * 0.5;
+
+        // 밀한 구간은 진한 슬레이트 그레이, 소한 구간은 밝은 쿨 그레이
+        const strokeColor = density > 0.25
+          ? '#475569'
+          : (density < -0.25 ? '#94A3B8' : '#64748B');
+
+        ctxLong.strokeStyle = strokeColor;
+        ctxLong.lineWidth = density > 0.3 ? 2.2 : 1.75;
+
+        // 용수철 루프 타원형 베지어 곡선
+        ctxLong.beginPath();
+        ctxLong.moveTo(c1.x, m.centerY - coilRy);
+        ctxLong.bezierCurveTo(
+          c1.x + coilRx * 1.15, m.centerY - coilRy,
+          c1.x + coilRx * 1.15, m.centerY + coilRy,
+          midX, m.centerY + coilRy
+        );
+        ctxLong.bezierCurveTo(
+          c2.x - coilRx * 1.15, m.centerY + coilRy,
+          c2.x - coilRx * 1.15, m.centerY - coilRy,
+          c2.x, m.centerY - coilRy
+        );
+        ctxLong.stroke();
+      }
+      ctxLong.restore();
+
+      // '소'와 '밀' 위치 계산 및 표시
+      // phase = k*(x0 - startX) - omega*t
+      // 밀(Compression): phase = π + 2nπ  => relX = ((2n + 1)π + omega*t) / k
+      // 소(Rarefaction): phase = 2nπ      => relX = (2nπ + omega*t) / k
+      const compressions = [];
+      const rarefactions = [];
+
+      const minN = Math.floor((-m.omega * state.time) / (2 * Math.PI)) - 2;
+      const maxN = Math.ceil((m.k * m.waveWidth - m.omega * state.time) / (2 * Math.PI)) + 2;
+
+      for (let n = minN; n <= maxN; n++) {
+        // 밀 지점 (dx = sin(π) = 0 이므로 x == x0)
+        const relComp = ((2 * n + 1) * Math.PI + m.omega * state.time) / m.k;
+        const xComp = m.startX + relComp;
+        if (xComp >= m.startX + 12 && xComp <= m.endX - 12) {
+          compressions.push(xComp);
+        }
+
+        // 소 지점 (dx = sin(0) = 0 이므로 x == x0)
+        const relRare = (2 * n * Math.PI + m.omega * state.time) / m.k;
+        const xRare = m.startX + relRare;
+        if (xRare >= m.startX + 12 && xRare <= m.endX - 12) {
+          rarefactions.push(xRare);
+        }
+      }
+
+      if (state.showLabels) {
+        ctxLong.save();
+        ctxLong.font = '800 14px Pretendard, sans-serif';
+        ctxLong.textAlign = 'center';
+        const labelY = m.centerY - coilRy - 14;
+
+        compressions.forEach(x => {
+          // 은은한 하이라이트 배경
+          ctxLong.fillStyle = 'rgba(234, 88, 12, 0.10)';
+          ctxLong.beginPath();
+          ctxLong.roundRect(x - 16, m.centerY - coilRy - 2, 32, coilRy * 2 + 4, 8);
+          ctxLong.fill();
+
+          ctxLong.fillStyle = '#C2410C';
+          ctxLong.fillText('밀', x, labelY);
+        });
+
+        rarefactions.forEach(x => {
+          ctxLong.fillStyle = '#0369A1';
+          ctxLong.fillText('소', x, labelY);
+        });
+        ctxLong.restore();
+      }
+
+      // 파장(λ) 치수선 (인접한 두 '밀' 사이 거리)
+      if (state.showWavelength && compressions.length >= 2) {
+        const x1 = compressions[0];
+        const x2 = compressions[1];
+        const dimY = m.centerY + coilRy + 26;
+
+        ctxLong.save();
+        ctxLong.strokeStyle = '#64748B';
+        ctxLong.lineWidth = 1.1;
+        ctxLong.setLineDash([3, 3]);
+        ctxLong.beginPath();
+        ctxLong.moveTo(x1, m.centerY + coilRy + 3);
+        ctxLong.lineTo(x1, dimY + 6);
+        ctxLong.moveTo(x2, m.centerY + coilRy + 3);
+        ctxLong.lineTo(x2, dimY + 6);
+        ctxLong.stroke();
+        ctxLong.restore();
+
+        drawDimensionLine(ctxLong, x1, dimY, x2, dimY, `파장 (λ = ${state.wavelength.toFixed(1)}m)`, '#FFFFFF', '#0F172A');
+      }
+
+      // [특별 교육 기능] 종파의 변위를 횡파(변위-위치) 그래프로 변환하여 겹쳐 보기
+      if (state.showOverlay) {
+        ctxLong.save();
+        const overlayAmpPx = coilRy * 1.15 * (state.amplitude / 1.0);
+
+        // 변위 그래프 곡선
+        ctxLong.strokeStyle = 'rgba(79, 70, 229, 0.85)';
+        ctxLong.lineWidth = 2.8;
+        ctxLong.beginPath();
+        for (let px = 0; px <= m.waveWidth; px += 3) {
+          const phase = m.k * px - m.omega * state.time;
+          // 오른쪽 변위(+dx)를 위쪽(-y)으로 매핑
+          const y = m.centerY - overlayAmpPx * Math.sin(phase);
+          if (px === 0) ctxLong.moveTo(m.startX + px, y);
+          else ctxLong.lineTo(m.startX + px, y);
+        }
+        ctxLong.stroke();
+
+        // 범례 박스
+        ctxLong.fillStyle = 'rgba(238, 242, 255, 0.94)';
+        ctxLong.strokeStyle = '#C7D2FE';
+        ctxLong.lineWidth = 1;
+        ctxLong.beginPath();
+        ctxLong.roundRect(m.endX - 228, 10, 220, 26, 8);
+        ctxLong.fill();
+        ctxLong.stroke();
+
+        ctxLong.fillStyle = '#3730A3';
+        ctxLong.font = '700 11px Pretendard, sans-serif';
+        ctxLong.textAlign = 'right';
+        ctxLong.fillText('변위-위치 그래프 (오른쪽 변위 = +위)', m.endX - 10, 27);
+        ctxLong.restore();
+      }
+
+      // 특정 코일 입자 제자리 좌우 진동 추적 표시
+      if (state.showParticles) {
+        const colors = ['#E11D48', '#2563EB']; // 빨강, 파랑
+        state.trackedLongIndices.forEach((idx, slot) => {
+          const safeIdx = Math.min(idx, coils.length - 1);
+          const c = coils[safeIdx];
+          if (!c) return;
+          const color = colors[slot];
+
+          ctxLong.save();
+          // 제자리 평형 위치 수직 점선 및 진동 범위 바
+          ctxLong.strokeStyle = color;
+          ctxLong.globalAlpha = 0.35;
+          ctxLong.lineWidth = 1.5;
+          ctxLong.setLineDash([3, 3]);
+          ctxLong.beginPath();
+          ctxLong.moveTo(c.x0, m.centerY - coilRy - 8);
+          ctxLong.lineTo(c.x0, m.centerY + coilRy + 8);
+          ctxLong.stroke();
+
+          // 진동 왕복 구간 표시선
+          ctxLong.setLineDash([]);
+          ctxLong.lineWidth = 3;
+          ctxLong.beginPath();
+          ctxLong.moveTo(c.x0 - maxDisp, m.centerY);
+          ctxLong.lineTo(c.x0 + maxDisp, m.centerY);
+          ctxLong.stroke();
+
+          // 강조 코일 루프 및 입자 점
+          ctxLong.globalAlpha = 1.0;
+          ctxLong.fillStyle = color;
+          ctxLong.strokeStyle = '#FFFFFF';
+          ctxLong.lineWidth = 2;
+          ctxLong.beginPath();
+          ctxLong.arc(c.x, m.centerY, 6.2, 0, Math.PI * 2);
+          ctxLong.fill();
+          ctxLong.stroke();
+          ctxLong.restore();
+        });
+      }
+    }
+
+    /**
+     * 2. 횡파(Transverse Wave) 캔버스 렌더링
+     */
+    function drawTransverseWave() {
+      const rect = canvasTrans.parentElement.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      const m = getWaveMetrics(rect.width, rect.height);
+      ctxTrans.clearRect(0, 0, m.width, m.height);
+
+      // 미세 배경 그리드
+      drawSubtleGrid(ctxTrans, m.width, m.height);
+
+      const ampPx = Math.min(54, m.height * 0.22) * state.amplitude;
+
+      // 좌측 안내: 매질의 진동 방향 (↕ 파란색 수직 양방향 화살표)
+      if (state.showVectors) {
+        const leftBoxX = m.startX * 0.48;
+        ctxTrans.save();
+        ctxTrans.font = '700 12px Pretendard, sans-serif';
+        ctxTrans.fillStyle = '#1E293B';
+        ctxTrans.textAlign = 'center';
+        ctxTrans.fillText('매질의', leftBoxX, m.centerY - 46);
+        ctxTrans.fillText('진동 방향', leftBoxX, m.centerY - 30);
+        drawArrow(ctxTrans, leftBoxX, m.centerY - 20, leftBoxX, m.centerY + 34, {
+          colorStart: '#38BDF8',
+          colorEnd: '#1D4ED8',
+          lineWidth: 4.5,
+          headSize: 9,
+          doubleHead: true
+        });
+        ctxTrans.restore();
+
+        // 상단 좌측: 파동의 진행 방향 (→ 주황~빨강 그라데이션 화살표)
+        const progY = m.centerY - Math.min(54, m.height * 0.22) * 1.15 - 24;
+        ctxTrans.save();
+        ctxTrans.font = '700 12px Pretendard, sans-serif';
+        ctxTrans.fillStyle = '#1E293B';
+        ctxTrans.textAlign = 'center';
+        ctxTrans.fillText('파동의 진행 방향', m.startX + 46, progY - 14);
+        drawArrow(ctxTrans, m.startX + 4, progY, m.startX + 88, progY, {
+          colorStart: '#FDBA74',
+          colorEnd: '#DC2626',
+          lineWidth: 4.5,
+          headSize: 9.5,
+          doubleHead: false
+        });
+        ctxTrans.restore();
+      }
+
+      // 평형 위치 기준선 (검은색 실선 - 첨부 이미지와 동일)
+      ctxTrans.save();
+      ctxTrans.strokeStyle = '#334155';
+      ctxTrans.lineWidth = 1.4;
+      ctxTrans.beginPath();
+      ctxTrans.moveTo(m.startX - 8, m.centerY);
+      ctxTrans.lineTo(m.endX + 8, m.centerY);
+      ctxTrans.stroke();
+      ctxTrans.restore();
+
+      // 밧줄(황토색 꼬임 질감 사인파) 그리기
+      const points = [];
+      const stepPx = 2.5;
+      for (let px = 0; px <= m.waveWidth; px += stepPx) {
+        const phase = m.k * px - m.omega * state.time;
+        const y = m.centerY - ampPx * Math.sin(phase);
+        points.push({ x: m.startX + px, y, phase });
+      }
+
+      ctxTrans.save();
+      // 1) 밧줄 외곽선 (짙은 갈색)
+      ctxTrans.lineCap = 'round';
+      ctxTrans.lineJoin = 'round';
+      ctxTrans.strokeStyle = '#78350F';
+      ctxTrans.lineWidth = 9.5;
+      ctxTrans.beginPath();
+      points.forEach((pt, idx) => {
+        if (idx === 0) ctxTrans.moveTo(pt.x, pt.y);
+        else ctxTrans.lineTo(pt.x, pt.y);
+      });
+      ctxTrans.stroke();
+
+      // 2) 밧줄 내부 황금빛 본체
+      ctxTrans.strokeStyle = '#D97706';
+      ctxTrans.lineWidth = 6.5;
+      ctxTrans.stroke();
+
+      // 3) 밧줄 꼬임 무늬 (밝은 황토색 대시 패턴)
+      ctxTrans.strokeStyle = '#FBBF24';
+      ctxTrans.lineWidth = 4.5;
+      ctxTrans.setLineDash([5, 6]);
+      ctxTrans.stroke();
+      ctxTrans.restore();
+
+      // 마루(Crest)와 골(Trough) 좌표 계산
+      // 마루: sin(phase) = +1 => phase = π/2 + 2nπ
+      // 골:   sin(phase) = -1 => phase = 3π/2 + 2nπ
+      const crests = [];
+      const troughs = [];
+
+      const minN = Math.floor((-m.omega * state.time) / (2 * Math.PI)) - 2;
+      const maxN = Math.ceil((m.k * m.waveWidth - m.omega * state.time) / (2 * Math.PI)) + 2;
+
+      for (let n = minN; n <= maxN; n++) {
+        const relCrest = (Math.PI * 0.5 + 2 * n * Math.PI + m.omega * state.time) / m.k;
+        const xCrest = m.startX + relCrest;
+        if (xCrest >= m.startX + 10 && xCrest <= m.endX - 10) {
+          crests.push({ x: xCrest, y: m.centerY - ampPx });
+        }
+
+        const relTrough = (Math.PI * 1.5 + 2 * n * Math.PI + m.omega * state.time) / m.k;
+        const xTrough = m.startX + relTrough;
+        if (xTrough >= m.startX + 10 && xTrough <= m.endX - 10) {
+          troughs.push({ x: xTrough, y: m.centerY + ampPx });
+        }
+      }
+
+      // '마루' 및 '골' 레이블 표시
+      if (state.showLabels) {
+        ctxTrans.save();
+        ctxTrans.font = '800 13px Pretendard, sans-serif';
+        ctxTrans.textAlign = 'center';
+
+        crests.forEach(pt => {
+          ctxTrans.fillStyle = '#B45309';
+          ctxTrans.fillText('마루', pt.x, pt.y - 14);
+        });
+
+        troughs.forEach(pt => {
+          ctxTrans.fillStyle = '#0369A1';
+          ctxTrans.fillText('골', pt.x, pt.y + 22);
+        });
+        ctxTrans.restore();
+      }
+
+      // 파장(λ) 및 진폭(A) 치수선 표시
+      if (state.showWavelength) {
+        // 파장(λ): 인접한 두 마루 사이 거리
+        if (crests.length >= 2) {
+          const c1 = crests[0];
+          const c2 = crests[1];
+          const dimY = m.centerY + ampPx + 34;
+
+          ctxTrans.save();
+          ctxTrans.strokeStyle = '#64748B';
+          ctxTrans.lineWidth = 1.1;
+          ctxTrans.setLineDash([3, 3]);
+          ctxTrans.beginPath();
+          ctxTrans.moveTo(c1.x, c1.y + 4);
+          ctxTrans.lineTo(c1.x, dimY + 6);
+          ctxTrans.moveTo(c2.x, c2.y + 4);
+          ctxTrans.lineTo(c2.x, dimY + 6);
+          ctxTrans.stroke();
+          ctxTrans.restore();
+
+          drawDimensionLine(ctxTrans, c1.x, dimY, c2.x, dimY, `파장 (λ = ${state.wavelength.toFixed(1)}m)`, '#FFFFFF', '#0F172A');
+        }
+
+        // 진폭(A): 마지막 마루 지점에서 평형선까지의 수직 거리
+        if (crests.length >= 1) {
+          const targetCrest = crests[crests.length - 1];
+          drawDimensionLine(ctxTrans, targetCrest.x, m.centerY, targetCrest.x, targetCrest.y + 4, '', '#FFFFFF', '#0F172A');
+
+          ctxTrans.save();
+          ctxTrans.font = '700 12px Pretendard, sans-serif';
+          ctxTrans.fillStyle = '#1E293B';
+          ctxTrans.textAlign = 'left';
+          ctxTrans.fillText(`진폭 (A)`, targetCrest.x + 8, (m.centerY + targetCrest.y) / 2 + 4);
+          ctxTrans.restore();
+        }
+      }
+
+      // 특정 매질 입자 제자리 상하 진동 추적
+      if (state.showParticles) {
+        const numNodes = getCoilCount(m.waveWidth);
+        const spacing = m.waveWidth / (numNodes - 1);
+        const colors = ['#E11D48', '#2563EB'];
+
+        state.trackedTransIndices.forEach((idx, slot) => {
+          const safeIdx = Math.min(idx, numNodes - 1);
+          const x0 = m.startX + safeIdx * spacing;
+          const phase = m.k * (x0 - m.startX) - m.omega * state.time;
+          const y = m.centerY - ampPx * Math.sin(phase);
+          const color = colors[slot];
+
+          ctxTrans.save();
+          // 수직 왕복 궤적 가이드라인
+          ctxTrans.strokeStyle = color;
+          ctxTrans.globalAlpha = 0.35;
+          ctxTrans.lineWidth = 2.5;
+          ctxTrans.beginPath();
+          ctxTrans.moveTo(x0, m.centerY - ampPx);
+          ctxTrans.lineTo(x0, m.centerY + ampPx);
+          ctxTrans.stroke();
+
+          // 평형점 표시
+          ctxTrans.fillStyle = color;
+          ctxTrans.beginPath();
+          ctxTrans.arc(x0, m.centerY, 3, 0, Math.PI * 2);
+          ctxTrans.fill();
+
+          // 진동하는 매질 입자 구슬
+          ctxTrans.globalAlpha = 1.0;
+          ctxTrans.fillStyle = color;
+          ctxTrans.strokeStyle = '#FFFFFF';
+          ctxTrans.lineWidth = 2.2;
+          ctxTrans.beginPath();
+          ctxTrans.arc(x0, y, 6.8, 0, Math.PI * 2);
+          ctxTrans.fill();
+          ctxTrans.stroke();
+          ctxTrans.restore();
+        });
+      }
+    }
+
+    // 배경 모눈 그리드 (교과서/실험실 느낌의 은은한 보조 격자)
+    function drawSubtleGrid(ctx, width, height) {
+      ctx.save();
+      ctx.strokeStyle = '#F1F5F9';
+      ctx.lineWidth = 1;
+      const step = 28;
+      for (let x = step; x < width; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+      }
+      for (let y = step; y < height; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 전체 캔버스 렌더링
+    function renderAll() {
+      if (state.viewMode === 'both' || state.viewMode === 'long') {
+        drawLongitudinalWave();
+      }
+      if (state.viewMode === 'both' || state.viewMode === 'trans') {
+        drawTransverseWave();
+      }
+    }
+
+    // 메인 애니메이션 루프
+    function animate(timestamp) {
+      if (state.lastTimestamp === null) {
+        state.lastTimestamp = timestamp;
+      }
+      const dt = Math.min((timestamp - state.lastTimestamp) / 1000, 0.05);
+      state.lastTimestamp = timestamp;
+
+      if (state.isPlaying) {
+        state.time += dt;
+        renderAll();
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    // 초기화 및 윈도우 로드/리사이즈 이벤트 등록
+    window.addEventListener('resize', resizeCanvases);
+    window.onload = function () {
+      updatePhysicsUI();
+      resizeCanvases();
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>

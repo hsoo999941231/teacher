@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>열역학 제2법칙과 엔트로피 탐구 실험</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js for distribution graphs -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Google Font: Pretendard / Inter -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+  
+  <style>
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+    }
+    
+    /* 3D 상자 뷰 & 쉐이킹 애니메이션 */
+    .box-container {
+      perspective: 1000px;
+    }
+    
+    .shake-animation {
+      animation: shake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+    
+    @keyframes shake {
+      10%, 90% { transform: translate3d(-3px, -2px, 0) rotate(-1.5deg); }
+      20%, 80% { transform: translate3d(5px, 3px, 0) rotate(2deg); }
+      30%, 50%, 70% { transform: translate3d(-6px, -3px, 0) rotate(-2.5deg); }
+      40%, 60% { transform: translate3d(6px, 4px, 0) rotate(2.5deg); }
+    }
+
+    /* 카드 뒤집힘 부드러운 전환 */
+    .card-item {
+      transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.3s;
+      user-select: none;
+    }
+
+    /* 상자 3D 입체감 테두리 */
+    .isometric-box {
+      background: linear-gradient(145deg, #f0fdf4 0%, #dcfce7 100%);
+      box-shadow: 
+        inset 0 0 0 10px #16a34a,
+        inset 0 12px 18px rgba(0,0,0,0.18),
+        0 14px 28px rgba(0,0,0,0.15),
+        0 10px 10px rgba(0,0,0,0.1);
+      position: relative;
+    }
+
+    /* 상자 외벽 효과 */
+    .isometric-box::after {
+      content: '';
+      position: absolute;
+      top: -12px;
+      left: -12px;
+      right: -12px;
+      bottom: -12px;
+      border: 8px solid #15803d;
+      border-radius: 1.5rem;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* 탭 전환 스타일 */
+    .tab-btn.active {
+      border-color: #2563eb;
+      color: #2563eb;
+      background-color: #eff6ff;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col antialiased">
+
+  <!-- 헤더 영역 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center text-white font-bold text-xl shadow-md">
+          S
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+            열역학 제2법칙과 엔트로피 탐구
+          </h1>
+          <p class="text-xs text-slate-500">고등학교 물리학 탐구 실험: 상자 속 카드 뒤집기와 확률적 비가역성</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 text-sm bg-slate-100 p-1.5 rounded-lg border border-slate-200">
+        <span class="px-2 py-1 text-slate-600 font-medium">총 카드 수(N):</span>
+        <button onclick="setCardCount(4)" class="n-btn px-3 py-1 font-semibold rounded-md transition bg-blue-600 text-white shadow-sm" data-n="4">4장 (교과서 기본)</button>
+        <button onclick="setCardCount(8)" class="n-btn px-2.5 py-1 font-semibold rounded-md transition text-slate-700 hover:bg-slate-200" data-n="8">8장</button>
+        <button onclick="setCardCount(16)" class="n-btn px-2.5 py-1 font-semibold rounded-md transition text-slate-700 hover:bg-slate-200" data-n="16">16장</button>
+        <button onclick="setCardCount(30)" class="n-btn px-2.5 py-1 font-semibold rounded-md transition text-slate-700 hover:bg-slate-200" data-n="30">30장</button>
+        <button onclick="setCardCount(50)" class="n-btn px-2.5 py-1 font-semibold rounded-md transition text-slate-700 hover:bg-slate-200" data-n="50">50장</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 콘텐트 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- 좌측 영역: 상자 인터랙션 및 조작 패널 (lg:col-span-6) -->
+    <section class="lg:col-span-6 flex flex-col gap-5">
+      
+      <!-- 상자 시각화 컨테이너 -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+              실험 관찰실
+            </span>
+            <span class="text-xs text-slate-500 font-medium" id="currentConfigText">카드 4장 실험</span>
+          </div>
+          <div class="text-xs font-mono font-bold bg-slate-100 text-slate-600 px-2.5 py-1 rounded">
+            누적 시행: <span id="totalTrialsCount" class="text-blue-600 text-sm">0</span>회
+          </div>
+        </div>
+
+        <!-- 3D 느낌의 초록색 실험 상자 (교과서 디자인 모티브) -->
+        <div class="box-container relative my-2 flex items-center justify-center p-2">
+          <div id="greenBox" class="isometric-box w-full h-80 sm:h-96 rounded-2xl flex flex-wrap content-center justify-center p-6 gap-3 overflow-y-auto transition-transform">
+            <!-- 자바스크립트로 카드가 동적 렌더링됩니다 -->
+          </div>
+
+          <!-- 상자 흔들림 중 오버레이 효과 -->
+          <div id="shakeOverlay" class="absolute inset-0 bg-emerald-900/10 backdrop-blur-[1px] rounded-2xl flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-200">
+            <span class="bg-slate-900/80 text-white text-xs px-3 py-1.5 rounded-full font-medium tracking-wide shadow">
+              흔드는 중...
+            </span>
+          </div>
+        </div>
+
+        <!-- 현재 거시상태 요약 카드 -->
+        <div class="mt-4 grid grid-cols-3 gap-2 text-center bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+          <div class="p-2 bg-white rounded-lg border border-slate-100 shadow-xs">
+            <div class="text-xs text-slate-400 font-medium">앞면 (앞)</div>
+            <div class="text-lg sm:text-xl font-bold text-rose-500" id="currentHeadsCount">0</div>
+          </div>
+          <div class="p-2 bg-white rounded-lg border border-slate-100 shadow-xs">
+            <div class="text-xs text-slate-400 font-medium">뒷면 (뒤)</div>
+            <div class="text-lg sm:text-xl font-bold text-sky-600" id="currentTailsCount">0</div>
+          </div>
+          <div class="p-2 bg-white rounded-lg border border-slate-100 shadow-xs">
+            <div class="text-xs text-slate-400 font-medium">현재 상태의 경우의 수 W</div>
+            <div class="text-lg sm:text-xl font-bold text-indigo-600" id="currentMicrostates">0</div>
+          </div>
+        </div>
+
+        <!-- 컨트롤 버튼 그룹 -->
+        <div class="mt-5 flex flex-col gap-2.5">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button id="btnShake1" onclick="shakeBoxOnce()" class="col-span-2 sm:col-span-2 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+              상자 흔들기 (1회)
+            </button>
+            <button onclick="runMultipleShakes(10)" class="py-3 px-3 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-medium rounded-xl shadow-sm transition text-xs sm:text-sm">
+              +10회 연속
+            </button>
+            <button onclick="runMultipleShakes(100)" class="py-3 px-3 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-medium rounded-xl shadow-sm transition text-xs sm:text-sm">
+              +100회 고속
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="runMultipleShakes(1000)" class="py-2.5 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-semibold transition">
+              +1000회 대량 시뮬레이션
+            </button>
+            <button onclick="resetCardsOrdered()" class="py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition">
+              모두 앞면 정렬(초기화)
+            </button>
+            <button onclick="resetDataOnly()" class="py-2.5 px-3 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-100 rounded-lg text-xs font-semibold transition">
+              누적 통계 리셋
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 탐구 노트 & 엔트로피 물리학 원리 안내 -->
+      <div class="bg-gradient-to-br from-indigo-50/70 to-slate-50 rounded-2xl p-5 border border-indigo-100 shadow-sm text-sm">
+        <h3 class="font-bold text-indigo-900 flex items-center gap-2 text-base mb-2">
+          <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          열역학적 탐구 핵심 포인트
+        </h3>
+        <ul class="space-y-2 text-slate-700 leading-relaxed text-xs sm:text-sm">
+          <li class="flex items-start gap-2">
+            <span class="font-bold text-indigo-600">•</span>
+            <span><strong>미시 상태(Microstate)</strong>: 각 카드가 앞/뒤 중 무엇인지 구체적으로 지정된 상태 (총 <span class="font-mono font-semibold" id="totalMicroText">2⁴ = 16</span>가지). 각 미시 상태의 발생 확률은 모두 같습니다.</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="font-bold text-indigo-600">•</span>
+            <span><strong>거시 상태(Macrostate)</strong>: 우리가 겉으로 관찰하는 "앞면의 총 개수($k$)".</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="font-bold text-indigo-600">•</span>
+            <span><strong>볼츠만 엔트로피 ($S = k_B \ln W$)</strong>: 미시 상태의 수 $W$가 클수록 상태 엔트로피가 높습니다. 카드가 많아질수록 <strong>앞/뒤가 거의 반반인 상태의 경우의 수가 기하급수적으로 많아져</strong> 계는 자연스럽게 확률이 압도적으로 큰 상태로 비가역적으로 이동합니다.</span>
+          </li>
+        </ul>
+      </div>
+
+    </section>
+
+    <!-- 우측 영역: 통계 그래프 및 수치 분석표 (lg:col-span-6) -->
+    <section class="lg:col-span-6 flex flex-col gap-5">
+      
+      <!-- 그래프 뷰 카드 -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between pb-3 border-b border-slate-100 gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">확률 분포 및 실험 통계 비교</h2>
+            <p class="text-xs text-slate-500">이론적 조합 확률(점/선) vs 실제 실험 빈도(막대)</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
+              이론 기대치
+            </span>
+            <span class="inline-flex items-center text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
+              실제 시행치
+            </span>
+          </div>
+        </div>
+
+        <!-- 캔버스 영역 -->
+        <div class="relative w-full h-64 sm:h-72 mt-4">
+          <canvas id="distributionChart"></canvas>
+        </div>
+
+        <div class="mt-2 text-right">
+          <span class="text-[11px] text-slate-400">※ 시행 횟수가 100~1000회 이상 많아질수록 실제 빈도는 이론값에 수렴합니다.</span>
+        </div>
+      </div>
+
+      <!-- 거시상태별 경우의 수와 엔트로피 수치표 -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-bold text-slate-900">거시상태별 미시상태 수($W$) 및 확률표</h3>
+          <span class="text-xs text-indigo-600 font-semibold" id="maxEntropyStateText">최대 엔트로피: 앞면 2장</span>
+        </div>
+
+        <div class="overflow-x-auto max-h-56 overflow-y-auto rounded-lg border border-slate-200">
+          <table class="w-full text-xs text-left">
+            <thead class="text-[11px] uppercase bg-slate-100 text-slate-600 sticky top-0">
+              <tr>
+                <th class="px-3 py-2">앞면 수 (k)</th>
+                <th class="px-3 py-2">경우의 수 (W = ₙCₖ)</th>
+                <th class="px-3 py-2">이론 확률</th>
+                <th class="px-3 py-2">실제 나온 횟수 (빈도)</th>
+                <th class="px-3 py-2">상대 엔트로피 (ln W)</th>
+              </tr>
+            </thead>
+            <tbody id="stateTableBody" class="divide-y divide-slate-100 font-mono">
+              <!-- JS로 렌더링 -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 교과서 생각 질문 아코디언 -->
+        <div class="mt-4 p-3.5 bg-amber-50/80 rounded-xl border border-amber-200/70 text-xs">
+          <div class="font-bold text-amber-900 flex items-center gap-1.5 mb-1">
+            <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            교과서 탐구 질문: "왜 모두 앞면인 상태는 다시 보기 힘들까?"
+          </div>
+          <p class="text-slate-700 leading-normal">
+            카드가 50장일 때 모두 앞면인 경우의 수는 단 <strong>1가지</strong>이지만, 앞면이 25장 내외인 경우의 수는 <strong>수조(兆)의 수조 배</strong>에 달합니다. 
+            상자를 무작위로 흔들 때 특정 상태로 돌아가지 않는 까닭은 어떤 신비한 힘이 막아서가 아니라, <strong>그저 경우의 수가 너무나도 적기 때문</strong>입니다. 이것이 바로 자연이 비가역적으로 엔트로피가 증가하는 방향으로 진행하는 이유입니다.
+          </p>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- 하단 푸터 -->
+  <footer class="bg-white border-t border-slate-200 mt-auto py-3 text-center text-xs text-slate-500">
+    2022 개정 고등학교 물리학 '열역학 제2법칙과 엔트로피 / 확률' 단원 탐구 학습 도구
+  </footer>
+
+  <script>
+    // 상태 변수
+    let N = 4; // 카드 수 (기본 교과서 실험 4장)
+    let cards = []; // 각 카드의 상태: true = 앞, false = 뒤
+    let trials = 0; // 총 시행 횟수
+    let counts = []; // 각 앞면 개수 k(0 ~ N)에 대한 관측 횟수
+    let myChart = null;
+    let isShaking = false;
+
+    // 조합 nCr 계산 (팩토리얼 오버플로우 방지 및 BigInt 활용 가능)
+    function combination(n, r) {
+      if (r < 0 || r > n) return 0;
+      if (r === 0 || r === n) return 1;
+      let res = 1;
+      for (let i = 1; i <= r; i++) {
+        res = res * (n - i + 1) / i;
+      }
+      return Math.round(res);
+    }
+
+    // 초기 카드 상태 설정
+    function initExperiment(cardNum) {
+      N = cardNum;
+      cards = new Array(N).fill(true); // 처음엔 정돈된 상태(모두 앞면)로 시작
+      trials = 0;
+      counts = new Array(N + 1).fill(0);
+      
+      // UI 업데이트
+      document.getElementById('currentConfigText').textContent = `카드 ${N}장 실험 (총 미시상태: 2^${N} = ${Math.pow(2, N).toLocaleString()}가지)`;
+      document.getElementById('totalMicroText').textContent = `2^${N} = ${Math.pow(2, N).toLocaleString()}`;
+      document.getElementById('maxEntropyStateText').textContent = `최대 엔트로피 상태: 앞면 ${Math.floor(N/2)}장`;
+      
+      // 버튼 하이라이트 갱신
+      document.querySelectorAll('.n-btn').forEach(btn => {
+        if (parseInt(btn.getAttribute('data-n')) === N) {
+          btn.className = "n-btn px-3 py-1 font-semibold rounded-md transition bg-blue-600 text-white shadow-sm";
+        } else {
+          btn.className = "n-btn px-2.5 py-1 font-semibold rounded-md transition text-slate-700 hover:bg-slate-200";
+        }
+      });
+
+      renderBoxCards();
+      updateStats();
+      initChart();
+    }
+
+    // 카드 개수 변경
+    function setCardCount(num) {
+      if (isShaking) return;
+      initExperiment(num);
+    }
+
+    // 상자 안의 카드 그래픽 렌더링
+    function renderBoxCards() {
+      const box = document.getElementById('greenBox');
+      box.innerHTML = '';
+
+      // 카드 크기 조절 (카드 수가 많아지면 작게 표시)
+      let sizeClass = "w-20 h-20 text-lg";
+      if (N >= 50) {
+        sizeClass = "w-8 h-8 text-[10px]";
+      } else if (N >= 30) {
+        sizeClass = "w-10 h-10 text-xs";
+      } else if (N >= 16) {
+        sizeClass = "w-14 h-14 text-sm";
+      } else if (N >= 8) {
+        sizeClass = "w-16 h-16 text-base";
+      }
+
+      cards.forEach((isHeads, idx) => {
+        const cardEl = document.createElement('div');
+        // 교과서 카드 사진처럼 연분홍(앞) / 미색 흰색(뒤) 재현
+        const bgStyle = isHeads 
+          ? "bg-[#fbcfe8] text-rose-900 border-2 border-rose-300 shadow-sm" 
+          : "bg-slate-100 text-slate-600 border-2 border-slate-300 shadow-xs";
+        
+        // 카드 회전 각도 무작위성 (상자 안에 어질러진 느낌 부여)
+        const randomRot = ((idx * 37) % 30) - 15; 
+        
+        cardEl.className = `card-item ${sizeClass} ${bgStyle} rounded-xl font-black flex items-center justify-center cursor-pointer select-none transition transform hover:scale-105`;
+        cardEl.style.transform = `rotate(${randomRot}deg)`;
+        cardEl.textContent = isHeads ? '앞' : '뒤';
+        cardEl.title = `카드 #${idx + 1}: ${isHeads ? '앞면' : '뒷면'} (클릭해서 직접 뒤집기 가능)`;
+        
+        // 수동 뒤집기 인터랙션
+        cardEl.onclick = () => {
+          cards[idx] = !cards[idx];
+          renderBoxCards();
+          updateStats(false);
+        };
+
+        box.appendChild(cardEl);
+      });
+    }
+
+    // 상자 흔들기 1회 시행
+    function shakeBoxOnce() {
+      if (isShaking) return;
+      isShaking = true;
+
+      const box = document.getElementById('greenBox');
+      const overlay = document.getElementById('shakeOverlay');
+      box.classList.add('shake-animation');
+      overlay.style.opacity = '1';
+
+      // 카드 상태 무작위 뒤집기 (앞/뒤 각 50% 확률)
+      setTimeout(() => {
+        let heads = 0;
+        for (let i = 0; i < N; i++) {
+          cards[i] = Math.random() < 0.5;
+          if (cards[i]) heads++;
+        }
+
+        trials++;
+        counts[heads]++;
+
+        box.classList.remove('shake-animation');
+        overlay.style.opacity = '0';
+        renderBoxCards();
+        updateStats(true);
+        updateChart();
+        isShaking = false;
+      }, 500);
+    }
+
+    // 여러 번 고속 연속 시행
+    function runMultipleShakes(times) {
+      if (isShaking) return;
+      
+      const box = document.getElementById('greenBox');
+      box.classList.add('shake-animation');
+      setTimeout(() => box.classList.remove('shake-animation'), 300);
+
+      for (let t = 0; t < times; t++) {
+        let heads = 0;
+        for (let i = 0; i < N; i++) {
+          const isHeads = Math.random() < 0.5;
+          if (t === times - 1) cards[i] = isHeads; // 마지막 상태 반영
+          if (isHeads) heads++;
+        }
+        trials++;
+        counts[heads]++;
+      }
+
+      renderBoxCards();
+      updateStats(true);
+      updateChart();
+    }
+
+    // 모두 앞면으로 정렬 (특수 상태 복원)
+    function resetCardsOrdered() {
+      cards = new Array(N).fill(true);
+      renderBoxCards();
+      updateStats(false);
+    }
+
+    // 통계치만 초기화
+    function resetDataOnly() {
+      trials = 0;
+      counts = new Array(N + 1).fill(0);
+      updateStats(true);
+      updateChart();
+    }
+
+    // 상태 요약 및 표 업데이트
+    function updateStats(recordHistory = true) {
+      const heads = cards.filter(Boolean).length;
+      const tails = N - heads;
+      const W = combination(N, heads);
+
+      document.getElementById('totalTrialsCount').textContent = trials.toLocaleString();
+      document.getElementById('currentHeadsCount').textContent = `${heads}장`;
+      document.getElementById('currentTailsCount').textContent = `${tails}장`;
+      document.getElementById('currentMicrostates').textContent = W.toLocaleString();
+
+      // 표 렌더링
+      const tbody = document.getElementById('stateTableBody');
+      tbody.innerHTML = '';
+      const totalPossible = Math.pow(2, N);
+
+      for (let k = 0; k <= N; k++) {
+        const tr = document.createElement('tr');
+        const stateW = combination(N, k);
+        const theoryProb = (stateW / totalPossible) * 100;
+        const actualCount = counts[k] || 0;
+        const actualProb = trials > 0 ? ((actualCount / trials) * 100).toFixed(1) : 0;
+        
+        // 현재 계의 상태와 일치하면 강조
+        const isCurrent = k === heads;
+        if (isCurrent) {
+          tr.className = "bg-amber-100/70 font-bold text-slate-900";
+        } else {
+          tr.className = "hover:bg-slate-50";
+        }
+
+        // 상대 볼츠만 엔트로피 ln(W) (소수 둘째자리)
+        const relEntropy = stateW > 0 ? Math.log(stateW).toFixed(2) : '0';
+
+        tr.innerHTML = `
+          <td class="px-3 py-2 flex items-center gap-1.5">
+            ${isCurrent ? '<span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>' : ''}
+            앞 ${k} / 뒤 ${N - k}
+          </td>
+          <td class="px-3 py-2 text-indigo-700">${stateW.toLocaleString()}</td>
+          <td class="px-3 py-2 text-emerald-700 font-semibold">${theoryProb < 0.01 && theoryProb > 0 ? '<0.01%' : theoryProb.toFixed(2) + '%'}</td>
+          <td class="px-3 py-2">
+            <span class="text-blue-700 font-bold">${actualCount}회</span> 
+            <span class="text-[11px] text-slate-400">(${actualProb}%)</span>
+          </td>
+          <td class="px-3 py-2 text-slate-600 font-medium">${relEntropy}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    // Chart.js 그래프 초기화 및 업데이트
+    function initChart() {
+      const ctx = document.getElementById('distributionChart').getContext('2d');
+      const labels = Array.from({ length: N + 1 }, (_, i) => `${i}개`);
+      const totalPossible = Math.pow(2, N);
+      const theoryData = Array.from({ length: N + 1 }, (_, k) => (combination(N, k) / totalPossible) * 100);
+      const actualData = counts.map(c => trials > 0 ? (c / trials) * 100 : 0);
+
+      if (myChart) {
+        myChart.destroy();
+      }
+
+      myChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              type: 'line',
+              label: '이론적 조합 확률 (%)',
+              data: theoryData,
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16, 185, 129, 0.15)',
+              borderWidth: 2.5,
+              tension: 0.3,
+              pointRadius: N > 20 ? 0 : 3.5,
+              fill: false,
+              order: 1
+            },
+            {
+              type: 'bar',
+              label: '실제 실험 관측 빈도율 (%)',
+              data: actualData,
+              backgroundColor: 'rgba(59, 130, 246, 0.65)',
+              hoverBackgroundColor: 'rgba(37, 99, 235, 0.85)',
+              borderRadius: 4,
+              borderWidth: 1,
+              borderColor: '#2563eb',
+              order: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false
+          },
+          plugins: {
+            legend: {
+              position: 'top',
+              labels: {
+                boxWidth: 12,
+                font: { family: 'Pretendard', size: 11, weight: 'bold' }
+              }
+            },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  return `${context.dataset.label}: ${context.parsed.y.toFixed(2)}%`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              title: {
+                display: true,
+                text: '앞면의 개수 (k)',
+                font: { size: 11, weight: '600' }
+              },
+              grid: { display: false }
+            },
+            y: {
+              title: {
+                display: true,
+                text: '확률 (%)',
+                font: { size: 11, weight: '600' }
+              },
+              beginAtZero: true,
+              suggestedMax: Math.max(...theoryData) * 1.2
+            }
+          }
+        }
+      });
+    }
+
+    function updateChart() {
+      if (!myChart) return;
+      const actualData = counts.map(c => trials > 0 ? (c / trials) * 100 : 0);
+      myChart.data.datasets[1].data = actualData;
+      myChart.update('none'); // 매끄러운 고속 업데이트
+    }
+
+    // 윈도우 로드 시 실험 초기화
+    window.onload = function() {
+      initExperiment(4);
+    };
+  </script>
+</body>
+</html>
