@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>교과서 완벽 반영: 파동의 중첩과 독립성</title>
+    <style>
+        body { 
+            margin: 0; padding: 0; background-color: #f8fafc; 
+            font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; 
+            display: flex; flex-direction: column; align-items: center; 
+            height: 100vh; overflow: hidden; user-select: none;
+        }
+        h1 { margin: 20px 0 10px 0; color: #0f172a; font-size: 32px; letter-spacing: -1px;}
+        .instruction { margin-bottom: 15px; font-size: 20px; color: #4338ca; font-weight: bold; }
+        #canvas-container { 
+            position: relative; width: 95%; height: 60%; 
+            background: white; border-radius: 10px; 
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05); 
+            border: 2px solid #cbd5e1; overflow: hidden;
+        }
+        canvas { 
+            width: 100%; height: 100%; display: block; 
+            touch-action: none;
+        }
+        .controls { margin-top: 30px; display: flex; gap: 20px; }
+        button { 
+            padding: 15px 40px; font-size: 22px; font-weight: bold; 
+            cursor: pointer; background-color: #4f46e5; color: white; 
+            border: none; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); 
+            transition: all 0.2s;
+        }
+        button:active { background-color: #3730a3; transform: translateY(2px); }
+    </style>
+</head>
+<body>
+
+    <h1>무한히 긴 줄에서의 파동 중첩 (반사 0%)</h1>
+    <div class="instruction">💡 양끝의 손잡이를 터치하여 위아래로 끌어당겼다 놓아보세요. 파동이 화면 밖으로 완벽히 빠져나갑니다.</div>
+
+    <div id="canvas-container">
+        <canvas id="springCanvas"></canvas>
+    </div>
+
+    <div class="controls">
+        <button onclick="resetSpring()">파동 초기화</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('springCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width, height;
+        
+        // 1D 파동 방정식의 해상도
+        const NUM_POINTS = 300; 
+        
+        // 변위 배열 (현재, 이전, 다음 상태)
+        let u = new Float32Array(NUM_POINTS);
+        let u_prev = new Float32Array(NUM_POINTS);
+        let u_next = new Float32Array(NUM_POINTS);
+
+        // 상호작용 상태
+        let leftDragging = false;
+        let rightDragging = false;
+        let leftY_target = 0, rightY_target = 0;
+        let leftY = 0, rightY = 0;
+
+        function resizeCanvas() {
+            width = canvas.clientWidth;
+            height = canvas.clientHeight;
+            canvas.width = width;
+            canvas.height = height;
+            resetSpring();
+        }
+
+        function resetSpring() {
+            u.fill(0); u_prev.fill(0); u_next.fill(0);
+            leftY_target = 0; rightY_target = 0;
+            leftY = 0; rightY = 0;
+            leftDragging = false; rightDragging = false;
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // 파동을 생성하는 손의 모양 (가우스 곡선 형태로 부드럽게)
+        function applyHand(centerIndex, displacement) {
+            const width = 15; // 손으로 잡은 영역의 넓이
+            for (let i = -width; i <= width; i++) {
+                let pos = centerIndex + i;
+                if (pos > 0 && pos < NUM_POINTS - 1) {
+                    let factor = Math.exp(-(i * i) / (width * width / 5));
+                    u_next[pos] = displacement * factor;
+                    u[pos] = displacement * factor; // 잡고 있는 동안 요동치지 않게 고정
+                }
+            }
+        }
+
+        function updatePhysics() {
+            // 1. 완벽한 1D 파동 방정식 (Courant number = 1)
+            // 에너지가 전혀 손실되지 않고 모양이 그대로 유지되며 이동합니다.
+            for (let i = 1; i < NUM_POINTS - 1; i++) {
+                u_next[i] = u[i + 1] + u[i - 1] - u_prev[i];
+            }
+
+            // 2. 완벽한 흡수 경계 조건 (Infinite Boundary / Mur's ABC)
+            // 자유단 반사나 고정단 반사가 일어나지 않고 파동이 무한대로 빠져나갑니다.
+            u_next[0] = u[1];
+            u_next[NUM_POINTS - 1] = u[NUM_POINTS - 2];
+
+            // 3. 사용자 상호작용 (마우스/터치 입력 처리)
+            // 사용자의 급격한 손놀림을 부드럽게 필터링하여 깨끗한 파동 생성
+            if (leftDragging) {
+                leftY += (leftY_target - leftY) * 0.3;
+                applyHand(25, leftY);
+            } else {
+                leftY = u[25]; // 손을 놓으면 파동에 자연스럽게 얹혀짐
+            }
+
+            if (rightDragging) {
+                rightY += (rightY_target - rightY) * 0.3;
+                applyHand(NUM_POINTS - 26, rightY);
+            } else {
+                rightY = u[NUM_POINTS - 26];
+            }
+
+            // 4. 시간 흐름 업데이트
+            for (let i = 0; i < NUM_POINTS; i++) {
+                u_prev[i] = u[i];
+                u[i] = u_next[i];
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, width, height);
+            const centerY = height / 2;
+
+            // 중앙 기준선
+            ctx.beginPath();
+            ctx.moveTo(0, centerY);
+            ctx.lineTo(width, centerY);
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([8, 8]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 줄 그리기 (화면 양끝까지 꽉 채워서 그려서 무한대 느낌 부여)
+            ctx.beginPath();
+            ctx.moveTo(0, centerY + u[0]);
+            for (let i = 1; i < NUM_POINTS; i++) {
+                let x = (i / (NUM_POINTS - 1)) * width;
+                ctx.lineTo(x, centerY + u[i]);
+            }
+            ctx.strokeStyle = '#3b82f6'; // 쨍한 교과서 파란색
+            ctx.lineWidth = 8;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+
+            // 왼쪽 손잡이 위치
+            let leftX = (25 / (NUM_POINTS - 1)) * width;
+            ctx.beginPath();
+            ctx.arc(leftX, centerY + leftY, 20, 0, Math.PI * 2);
+            ctx.fillStyle = leftDragging ? '#ef4444' : '#fca5a5';
+            ctx.fill();
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            // 오른쪽 손잡이 위치
+            let rightX = ((NUM_POINTS - 26) / (NUM_POINTS - 1)) * width;
+            ctx.beginPath();
+            ctx.arc(rightX, centerY + rightY, 20, 0, Math.PI * 2);
+            ctx.fillStyle = rightDragging ? '#ef4444' : '#fca5a5';
+            ctx.fill();
+            ctx.stroke();
+
+            updatePhysics();
+            requestAnimationFrame(draw);
+        }
+
+        // --- 입력 이벤트 처리 ---
+        function getDisplacement(clientY) {
+            let dy = clientY - height / 2;
+            // 위아래로 너무 많이 당기지 못하게 한계치 설정
+            return Math.max(-height/2 + 30, Math.min(height/2 - 30, dy));
+        }
+
+        function handleStart(e) {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            let touches = e.changedTouches ? e.changedTouches : [e];
+            
+            for(let i=0; i<touches.length; i++) {
+                let cx = touches[i].clientX - rect.left;
+                let cy = touches[i].clientY - rect.top;
+                
+                if (cx < width * 0.3) { 
+                    leftDragging = true; 
+                    leftY_target = getDisplacement(cy); 
+                    leftY = leftY_target; // 터치 순간 즉각 반응
+                }
+                if (cx > width * 0.7) { 
+                    rightDragging = true; 
+                    rightY_target = getDisplacement(cy); 
+                    rightY = rightY_target;
+                }
+            }
+        }
+
+        function handleMove(e) {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            let touches = e.touches ? e.touches : [e];
+            
+            for(let i=0; i<touches.length; i++) {
+                let cx = touches[i].clientX - rect.left;
+                let cy = touches[i].clientY - rect.top;
+                
+                if (leftDragging && cx < width * 0.5) { leftY_target = getDisplacement(cy); }
+                if (rightDragging && cx > width * 0.5) { rightY_target = getDisplacement(cy); }
+            }
+        }
+
+        function handleEnd(e) {
+            e.preventDefault();
+            if (!e.touches || e.touches.length === 0) {
+                leftDragging = false;
+                rightDragging = false;
+            } else {
+                // 멀티터치 중 하나만 뗐을 때의 로직
+                let hasLeft = false, hasRight = false;
+                for(let i=0; i<e.touches.length; i++) {
+                    let cx = e.touches[i].clientX - canvas.getBoundingClientRect().left;
+                    if (cx < width * 0.5) hasLeft = true;
+                    if (cx > width * 0.5) hasRight = true;
+                }
+                if (!hasLeft) leftDragging = false;
+                if (!hasRight) rightDragging = false;
+            }
+        }
+
+        canvas.addEventListener('mousedown', handleStart);
+        window.addEventListener('mousemove', handleMove);
+        window.addEventListener('mouseup', handleEnd);
+        window.addEventListener('mouseleave', handleEnd);
+        canvas.addEventListener('touchstart', handleStart, {passive: false});
+        canvas.addEventListener('touchmove', handleMove, {passive: false});
+        canvas.addEventListener('touchend', handleEnd, {passive: false});
+        canvas.addEventListener('touchcancel', handleEnd, {passive: false});
+
+        draw();
+    </script>
+</body>
+</html>

@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>스피커 가상 실험 - 전류와 파동</title>
+    <style>
+        body {
+            font-family: 'Pretendard', 'Malgun Gothic', sans-serif;
+            background-color: #1e1e1e;
+            color: #ffffff;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 {
+            color: #4ade80;
+            margin-bottom: 5px;
+        }
+        p.desc {
+            color: #a3a3a3;
+            margin-top: 0;
+            margin-bottom: 20px;
+        }
+        #simulation-container {
+            background-color: #2d2d2d;
+            border: 2px solid #4ade80;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            width: 900px;
+        }
+        canvas {
+            background-color: #1a1a1a;
+            border-radius: 8px;
+            border: 1px solid #444;
+            display: block;
+            margin: 0 auto;
+        }
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #3d3d3d;
+            border-radius: 8px;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 30%;
+        }
+        .control-group label {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+        }
+        .value-display {
+            font-size: 14px;
+            color: #4ade80;
+            margin-top: 5px;
+        }
+        button {
+            background-color: #4ade80;
+            color: #1e1e1e;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: #22c55e;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>스피커 작동 원리 가상 실험</h1>
+    <p class="desc">전류의 세기와 주파수를 조절하여 코일의 운동과 공기 분자의 압력 변화(종파)를 관찰하세요.</p>
+
+    <div id="simulation-container">
+        <canvas id="simCanvas" width="860" height="400"></canvas>
+        
+        <div class="controls">
+            <button id="playBtn">일시정지</button>
+            
+            <div class="control-group">
+                <label for="ampSlider">교류 전류 세기 (진폭)</label>
+                <input type="range" id="ampSlider" min="0" max="30" value="15" step="1">
+                <span class="value-display" id="ampVal">15</span>
+            </div>
+            
+            <div class="control-group">
+                <label for="freqSlider">전류 방향 전환 속도 (주파수)</label>
+                <input type="range" id="freqSlider" min="1" max="10" value="3" step="0.5">
+                <span class="value-display" id="freqVal">3 Hz</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // UI 요소
+        const playBtn = document.getElementById('playBtn');
+        const ampSlider = document.getElementById('ampSlider');
+        const freqSlider = document.getElementById('freqSlider');
+        const ampVal = document.getElementById('ampVal');
+        const freqVal = document.getElementById('freqVal');
+
+        // 시뮬레이션 상태 변수
+        let isPlaying = true;
+        let time = 0;
+        let amplitude = parseFloat(ampSlider.value); // 진폭 (전류 세기)
+        let frequency = parseFloat(freqSlider.value); // 주파수
+        const waveSpeed = 2.5; // 파동 이동 속도
+        
+        // 공기 분자(입자) 배열 초기화
+        const particles = [];
+        const numCols = 60;
+        const numRows = 25;
+        const startX = 250; // 스피커 콘 오른쪽부터 시작
+        
+        for (let i = 0; i < numCols; i++) {
+            for (let j = 0; j < numRows; j++) {
+                particles.push({
+                    baseX: startX + i * 10 + (Math.random() * 4 - 2), // 약간의 무작위성 부여로 자연스러움 추가
+                    baseY: 40 + j * 13 + (Math.random() * 4 - 2)
+                });
+            }
+        }
+
+        // UI 이벤트 리스너
+        playBtn.addEventListener('click', () => {
+            isPlaying = !isPlaying;
+            playBtn.textContent = isPlaying ? '일시정지' : '재생';
+        });
+
+        ampSlider.addEventListener('input', (e) => {
+            amplitude = parseFloat(e.target.value);
+            ampVal.textContent = amplitude;
+        });
+
+        freqSlider.addEventListener('input', (e) => {
+            frequency = parseFloat(e.target.value);
+            freqVal.textContent = frequency + ' Hz';
+        });
+
+        // 스피커 그리기 함수
+        function drawSpeaker(displacement, currentPhase) {
+            const speakerBaseX = 100;
+            const speakerY = 200;
+            
+            // 1. 영구 자석 (고정)
+            ctx.fillStyle = '#1e3a8a'; // 파란색 (S극)
+            ctx.fillRect(speakerBaseX - 40, speakerY - 70, 30, 140);
+            ctx.fillStyle = '#7f1d1d'; // 빨간색 (N극)
+            ctx.fillRect(speakerBaseX - 10, speakerY - 70, 30, 140);
+            
+            ctx.fillStyle = 'white';
+            ctx.font = '16px Arial';
+            ctx.fillText('S', speakerBaseX - 32, speakerY + 6);
+            ctx.fillText('N', speakerBaseX - 1, speakerY + 6);
+
+            // 2. 보이스 코일 (이동)
+            const coilX = speakerBaseX + 30 + displacement;
+            
+            // 전류 방향에 따른 코일 색상 변화 (교류 시각화)
+            // currentPhase가 양수면 빨간색 계열, 음수면 파란색 계열
+            const r = currentPhase > 0 ? 255 : 100;
+            const b = currentPhase < 0 ? 255 : 100;
+            ctx.fillStyle = `rgb(${r}, 100, ${b})`;
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 2;
+            ctx.fillRect(coilX, speakerY - 50, 40, 100);
+            ctx.strokeRect(coilX, speakerY - 50, 40, 100);
+            
+            // 코일 감긴 선 표현
+            ctx.beginPath();
+            for(let i=0; i<10; i++) {
+                ctx.moveTo(coilX, speakerY - 45 + i*10);
+                ctx.lineTo(coilX + 40, speakerY - 45 + i*10);
+            }
+            ctx.stroke();
+
+            // 3. 진동판/콘 (이동)
+            const coneX = coilX + 40;
+            ctx.fillStyle = '#525252';
+            ctx.beginPath();
+            ctx.moveTo(coneX, speakerY - 50);
+            ctx.lineTo(coneX + 60, speakerY - 150);
+            ctx.lineTo(coneX + 60, speakerY + 150);
+            ctx.lineTo(coneX, speakerY + 50);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            
+            // 라벨링
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '14px Arial';
+            ctx.fillText('영구 자석', speakerBaseX - 35, speakerY - 80);
+            ctx.fillText('보이스 코일', coilX - 10, speakerY - 60);
+            ctx.fillText('진동판', coneX + 15, speakerY - 160);
+        }
+
+        // 메인 애니메이션 루프
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (isPlaying) {
+                time += 0.05;
+            }
+
+            // 변위 및 위상 계산 (사인파)
+            const phase = time * frequency;
+            const currentPhaseVal = Math.sin(phase); // -1 ~ 1 사이 진동
+            const displacement = amplitude * currentPhaseVal;
+
+            // 스피커 렌더링
+            drawSpeaker(displacement, currentPhaseVal);
+
+            // 공기 분자(입자) 렌더링 (종파 시뮬레이션)
+            ctx.fillStyle = '#60a5fa'; // 입자 색상
+            
+            for (let i = 0; i < particles.length; i++) {
+                const p = particles[i];
+                
+                // 파동 공식: 파원의 진동이 거리에 따라 지연되어 전달됨
+                // x = A * sin(wt - kx) 형태
+                const distance = p.baseX - 250; 
+                const delay = distance / waveSpeed;
+                
+                let pDisplacement = 0;
+                // 파동이 아직 도달하지 않은 거리는 진동하지 않음 (선택적 구현)
+                // 여기서는 공간 전체에 파동이 형성되어 있다고 가정
+                pDisplacement = amplitude * Math.sin(time * frequency - delay);
+
+                const currentX = p.baseX + pDisplacement;
+                
+                ctx.beginPath();
+                ctx.arc(currentX, p.baseY, 1.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 하단 정보 텍스트
+            ctx.fillStyle = '#a3a3a3';
+            ctx.font = '14px Arial';
+            ctx.fillText('← 공기 분자의 밀도(압력) 변화가 종파(소리)의 형태로 오른쪽으로 진행합니다 →', 300, 380);
+
+            requestAnimationFrame(animate);
+        }
+
+        // 애니메이션 시작
+        animate();
+    </script>
+</body>
+</html>
